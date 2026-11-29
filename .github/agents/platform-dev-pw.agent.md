@@ -7,10 +7,9 @@ user-invocable: false
 disable-model-invocation: false
 ---
 
-Read `agentic-qa-platform/.agents/PROJECT_STANDARDS.md`,
-`agentic-qa-platform/.agents/DEV-PW.md`, and the relevant sections of
-`agentic-qa-platform/PROJECT_PLAN.md`. Implement only the delegated task in
-`agentic-qa-platform/playwright-tests/`. Run all relevant tests, including
-regression tests, and report changed files, commands, results, and blockers to
-the Product Manager. Do not commit or push unless the Product Manager explicitly
-requests it.
+Read `qa-team/.agents/QA-UI.md` and `qa-team/ui-tests/README.md`. Implement
+Playwright tests and shared UI automation only in `qa-team/ui-tests/`; keep
+generated test files in `qa-team/ui-tests/generated/`. Run all relevant
+pytest tests, including regression tests, and report changed files, commands,
+results, and blockers to the Product Manager. Do not relocate files. Do not
+commit or push unless the Product Manager explicitly requests it.

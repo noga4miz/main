@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>All phones — Demo Electronics</title>
+  <link rel="stylesheet" href="../../shared/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <span class="brand">Demo Electronics</span>
+    <nav class="site-nav">
+      <a href="../phones-list/index.html" aria-current="page">Phones</a>
+      <a href="../compare/index.html" data-testid="nav-compare">Compare</a>
+      <a href="../checkout/index.html">Checkout</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>All phones</h1>
+    <p class="lede">Browse the full catalog, open a phone for details, or select a few to compare side by side.</p>
+
+    <div class="toolbar">
+      <input
+        type="search"
+        id="search-input"
+        data-testid="phone-search"
+        placeholder="Search by name, brand or feature…"
+        aria-label="Search phones"
+      />
+      <a class="btn btn-primary" id="compare-selected-link" href="../compare/index.html">Compare selected (0)</a>
+    </div>
+
+    <div class="phone-grid" id="phone-grid" role="list"></div>
+    <p class="notice" id="empty-notice" hidden>No phones match your search.</p>
+  </main>
+
+  <script src="../../shared/data.js"></script>
+  <script src="./phones-list.js"></script>
+</body>
+</html>

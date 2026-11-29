@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Compare phones — Demo Electronics</title>
+  <link rel="stylesheet" href="../../shared/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <span class="brand">Demo Electronics</span>
+    <nav class="site-nav">
+      <a href="../phones-list/index.html">Phones</a>
+      <a href="../compare/index.html" aria-current="page" data-testid="nav-compare">Compare</a>
+      <a href="../checkout/index.html">Checkout</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Compare phones</h1>
+    <p class="lede">Side-by-side specs for the phones you selected on the catalog page.</p>
+
+    <div id="compare-content" data-testid="compare-content"></div>
+  </main>
+
+  <script src="../../shared/data.js"></script>
+  <script src="./compare.js"></script>
+</body>
+</html>
