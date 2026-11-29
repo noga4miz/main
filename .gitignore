@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
+.venv/
+.pytest_cache/
+allure-results/
+allure-report/
+qa-team/qa-runs/*
+!qa-team/qa-runs/README.md
+qa-team/bugs/*/
+!qa-team/bugs/README.md
+!qa-team/bugs/BUG_REPORT_TEMPLATE.md
+plan2code/qa-runs/*/
+!plan2code/qa-runs/README.md
+plan2code/bugs/*/
+!plan2code/bugs/README.md
