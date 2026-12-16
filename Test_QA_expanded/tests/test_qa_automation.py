@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import yaml
 
+from Ammeters.Greenlee_Ammeter import GreenleeAmmeter
 from Ammeters.client import request_current_from_ammeter
 import main as ammeter_main
 from main import start_emulators
@@ -537,6 +538,62 @@ class LiveEmulatorTests(unittest.TestCase):
         self.assertEqual(
             result["measurements"][0]["error"]["type"], "ConnectionRefusedError"
         )
+
+
+class EmulatorControlTests(unittest.TestCase):
+    """The emulator can be turned off/on and made to misbehave on purpose."""
+
+    def setUp(self):
+        self.emulator = GreenleeAmmeter(_free_port())
+        self.emulator.slow_seconds = 2.0
+        self.addCleanup(self.emulator.stop)
+        with redirect_stdout(io.StringIO()):
+            self.emulator.start()
+        self.command = self.emulator.get_current_command
+
+    def _request(self):
+        with redirect_stdout(io.StringIO()):
+            return request_current_from_ammeter(
+                self.emulator.port, self.command, timeout=0.3
+            )
+
+    def test_emulator_answers_normally_until_a_fault_is_set(self):
+        self.assertGreater(self._request(), 0)
+        self.emulator.set_fault("out_of_range", 150.0)
+        self.assertEqual(self._request(), 150.0)
+        self.emulator.clear_fault()
+        self.assertLess(self._request(), 150.0)
+
+    def test_each_server_fault_surfaces_as_its_own_client_error(self):
+        expectations = {
+            "empty_response": ConnectionError,
+            "invalid_response": ValueError,
+            "timeout": OSError,
+        }
+        for kind, error_type in expectations.items():
+            with self.subTest(fault=kind):
+                self.emulator.set_fault(kind)
+                with self.assertRaises(error_type):
+                    self._request()
+        self.emulator.clear_fault()
+        self.assertGreater(self._request(), 0)
+
+    def test_emulator_can_be_turned_off_and_on_again(self):
+        self.emulator.stop()
+        self.assertFalse(self.emulator.is_running)
+        with self.assertRaises(ConnectionRefusedError):
+            self._request()
+        self.emulator.stop()  # repeating is harmless
+        with redirect_stdout(io.StringIO()):
+            self.emulator.start()
+        self.assertTrue(self.emulator.is_running)
+        self.assertGreater(self._request(), 0)
+
+    def test_emulator_rejects_unknown_fault_kinds(self):
+        for arguments in (("nonsense",), ("out_of_range",)):
+            with self.subTest(arguments=arguments):
+                with self.assertRaises(ValueError):
+                    self.emulator.set_fault(*arguments)
 
 
 class ResultAndReportTests(unittest.TestCase):

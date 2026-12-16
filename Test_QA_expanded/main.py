@@ -1,9 +1,8 @@
-import threading
-from threading import Event
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
 from Ammeters.Circutor_Ammeter import CircutorAmmeter
+from Ammeters.base_ammeter import AmmeterEmulatorBase
 from Ammeters.Entes_Ammeter import EntesAmmeter
 from Ammeters.Greenlee_Ammeter import GreenleeAmmeter
 from Ammeters.client import request_current_from_ammeter
@@ -17,10 +16,11 @@ AMMETER_CLASSES = {
 }
 
 
-def start_emulators(
+def start_emulator_fleet(
     config: Optional[Dict[str, Any]] = None,
     startup_timeout: float = 5.0,
-) -> Dict[str, Tuple[int, bytes]]:
+) -> Dict[str, AmmeterEmulatorBase]:
+    """Start the three emulators and return them, so a test can control them."""
     if config is None:
         config = load_config()
     else:
@@ -36,19 +36,21 @@ def start_emulators(
             )
         ammeters[name] = ammeter
 
-    ready_events = {name: Event() for name in ammeters}
-
     for name, ammeter in ammeters.items():
-        threading.Thread(
-            target=ammeter.start_server,
-            kwargs={"ready_event": ready_events[name]},
-            daemon=True,
-        ).start()
-
-    for name, ready_event in ready_events.items():
-        if not ready_event.wait(startup_timeout):
+        try:
+            ammeter.start(startup_timeout)
+        except TimeoutError:
             raise TimeoutError(f"{name} ammeter server did not start in time")
+    return ammeters
 
+
+def start_emulators(
+    config: Optional[Dict[str, Any]] = None,
+    startup_timeout: float = 5.0,
+) -> Dict[str, Tuple[int, bytes]]:
+    if config is None:
+        config = load_config()
+    ammeters = start_emulator_fleet(config, startup_timeout)
     return {
         name: (
             ammeter.port,
