@@ -35,9 +35,9 @@ def validate_config(config: Dict[str, Any]) -> None:
 
     if mode == "count":
         count = sampling.get("measurements_count")
-        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        if isinstance(count, bool) or not isinstance(count, int) or count < 2:
             raise ValueError(
-                "testing.sampling.measurements_count must be a positive integer "
+                "testing.sampling.measurements_count must be an integer of at least 2 "
                 "in count mode"
             )
         if (
@@ -79,10 +79,30 @@ def validate_config(config: Dict[str, Any]) -> None:
         command = settings.get("command")
         if not isinstance(command, str) or not command.strip():
             raise ValueError(f"ammeters.{ammeter_type}.command must be non-empty")
+        current_range = settings.get("current_range_a")
+        if (
+            not isinstance(current_range, list)
+            or len(current_range) != 2
+            or any(
+                isinstance(bound, bool)
+                or not isinstance(bound, (int, float))
+                or not isfinite(bound)
+                for bound in current_range
+            )
+            or current_range[0] >= current_range[1]
+        ):
+            raise ValueError(
+                f"ammeters.{ammeter_type}.current_range_a must contain "
+                "two increasing finite numbers"
+            )
 
     analysis = _require_mapping(config.get("analysis"), "analysis")
     metrics = analysis.get("statistical_metrics")
-    if not isinstance(metrics, list) or not REQUIRED_METRICS.issubset(metrics):
+    if (
+        not isinstance(metrics, list)
+        or not all(isinstance(metric, str) for metric in metrics)
+        or not REQUIRED_METRICS.issubset(metrics)
+    ):
         raise ValueError(
             "analysis.statistical_metrics must include all required metrics"
         )

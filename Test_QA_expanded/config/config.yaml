@@ -9,12 +9,15 @@ ammeters:
   greenlee:
     port: 5001
     command: "MEASURE_GREENLEE -get_measurement"
+    current_range_a: [0.01, 100.0]
   entes:
     port: 5002
     command: "MEASURE_ENTES -get_data"
+    current_range_a: [5.0, 200.0]
   circutor:
     port: 5003
     command: "MEASURE_CIRCUTOR -get_measurement -current"
+    current_range_a: [0.001, 0.1]
 
 analysis:
   statistical_metrics:
