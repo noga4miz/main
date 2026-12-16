@@ -126,7 +126,9 @@ Small, low-risk tasks first; each is one commit and updates the tracker above.
    table.
 7. T9 (done): The report includes the automated test results, grouped by
    requirement, and `run_tests` runs the suite first (R15).
-8. T8: Capacity/load experiment (see below).
+8. T10 (done): `report_tool` rebuilds the report from saved JSON and edits a
+   copy of a run (faults, outliers) to preview every failure type.
+9. T8: Capacity/load experiment (see below).
 
 ## Capacity/load experiment (required by the project owner)
 

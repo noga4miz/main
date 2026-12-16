@@ -15,7 +15,7 @@ import yaml
 from Ammeters.client import request_current_from_ammeter
 import main as ammeter_main
 from main import start_emulators
-from examples import run_tests
+from examples import report_tool, run_tests
 from src.testing.html_report import (
     _moving_average,
     _passed_numeric_records,
@@ -23,6 +23,7 @@ from src.testing.html_report import (
     render_run_report,
 )
 from src.testing.result_store import list_runs, load_run, save_run
+from src.testing.run_editor import mutate_run
 from src.testing import suite_runner
 from src.testing.test_framework import AmmeterTestFramework, calculate_statistics
 from src.utils.config import load_config, validate_config
@@ -750,6 +751,123 @@ class ResultAndReportTests(unittest.TestCase):
                 list((Path(directory) / "html").glob("*.html")),
                 [report_path],
             )
+
+
+class RunEditorTests(unittest.TestCase):
+    def setUp(self):
+        self.run = _run_result(_count_mode_config())
+
+    def test_run_editor_creates_labelled_copy_and_keeps_original(self):
+        original = json.loads(json.dumps(self.run))
+        edited = mutate_run(self.run, faults=["greenlee:1:timeout"])
+        self.assertEqual(self.run, original)
+        self.assertNotEqual(edited["run_id"], self.run["run_id"])
+        self.assertEqual(edited["derived_from"]["run_id"], self.run["run_id"])
+        self.assertEqual(
+            edited["derived_from"]["modifications"], ["fault greenlee:1:timeout"]
+        )
+
+    def test_run_editor_applies_every_fault_kind_and_recomputes(self):
+        expected_types = {
+            "timeout": "TimeoutError",
+            "connection_error": "ConnectionRefusedError",
+            "empty_response": "ConnectionError",
+            "invalid_response": "ValueError",
+            "out_of_range": "ValueError",
+        }
+        for kind, error_type in expected_types.items():
+            with self.subTest(kind=kind):
+                edited = mutate_run(self.run, faults=[f"entes:2:{kind}"])
+                result = edited["ammeters"]["entes"]
+                reading = result["measurements"][1]
+                self.assertEqual(reading["status"], "failed")
+                self.assertEqual(reading["error"]["type"], error_type)
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual(result["statistics"]["passed"]["count"], 2)
+                self.assertEqual(result["statistics"]["failed"]["count"], 1)
+                self.assertEqual(edited["status"], "failed")
+                self.assertEqual(
+                    edited["ammeters"]["greenlee"]["status"], "passed"
+                )
+        timeout = mutate_run(self.run, faults=["entes:2:timeout"])
+        self.assertIsNone(timeout["ammeters"]["entes"]["measurements"][1]["value"])
+        outlier = mutate_run(self.run, faults=["entes:2:out_of_range"])
+        self.assertGreater(
+            outlier["ammeters"]["entes"]["measurements"][1]["value"], 200.0
+        )
+
+    def test_run_editor_simulated_failure_does_not_fail_the_device(self):
+        edited = mutate_run(self.run, faults=["greenlee:1:simulated"])
+        result = edited["ammeters"]["greenlee"]
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(edited["status"], "passed")
+        self.assertEqual(result["measurements"][0]["error"]["failure_count"], 1)
+        self.assertEqual(result["error_simulation"]["injected_failure_count"], 1)
+
+    def test_run_editor_value_changes_follow_the_range_rule(self):
+        edited = mutate_run(self.run, values=["greenlee:1:0.9", "entes:3:999"])
+        greenlee = edited["ammeters"]["greenlee"]
+        self.assertEqual(greenlee["measurements"][0]["value"], 0.9)
+        self.assertEqual(greenlee["status"], "passed")
+        self.assertAlmostEqual(
+            greenlee["statistics"]["passed"]["mean"], (0.9 + 0.3 + 0.4) / 3
+        )
+        entes = edited["ammeters"]["entes"]
+        self.assertEqual(entes["measurements"][2]["status"], "failed")
+        self.assertIn("outside the configured range",
+                      entes["measurements"][2]["error"]["message"])
+
+    def test_run_editor_rejects_invalid_requests(self):
+        for kwargs in (
+            {},
+            {"faults": ["greenlee:1:oops"]},
+            {"faults": ["greenlee:99:timeout"]},
+            {"faults": ["nobody:1:timeout"]},
+            {"faults": ["greenlee:timeout"]},
+            {"values": ["greenlee:1:abc"]},
+            {"values": ["greenlee:1:nan"]},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    mutate_run(self.run, **kwargs)
+
+    def test_report_tool_edits_a_copy_and_rebuilds_the_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            save_run(self.run, directory)
+            with redirect_stdout(io.StringIO()) as output:
+                code = report_tool.main(
+                    [
+                        "--results-dir", directory, "mutate",
+                        "--fault", "greenlee:2:timeout",
+                        "--value", "circutor:1:0.05",
+                    ]
+                )
+            self.assertEqual(code, 0)
+            runs = list_runs(directory)
+            self.assertEqual(len(runs), 2)
+            self.assertEqual(load_run(self.run["run_id"], directory), self.run)
+            report = (Path(directory) / "html" / "latest.html").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("Edited copy.", report)
+            self.assertIn("fault greenlee:2:timeout", report)
+            self.assertIn("timed out", report)
+
+            (Path(directory) / "html" / "latest.html").unlink()
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    report_tool.main(["--results-dir", directory, "render"]), 0
+                )
+                self.assertEqual(
+                    report_tool.main(["--results-dir", directory, "list"]), 0
+                )
+                self.assertEqual(
+                    report_tool.main(
+                        ["--results-dir", directory, "render", "--run", "zzz"]
+                    ),
+                    2,
+                )
+            self.assertTrue((Path(directory) / "html" / "latest.html").is_file())
 
 
 class TestSuiteReportingTests(unittest.TestCase):

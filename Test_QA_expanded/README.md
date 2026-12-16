@@ -229,6 +229,35 @@ Most tests mock device communication so they are repeatable. A
 `main.main()`, sampling all three devices, a wrong command, and an unreachable
 port end to end.
 
+## Rebuild or edit a report from saved JSON
+
+`examples/report_tool.py` works on the archive in `results/` (or any folder
+given with `--results-dir`). It needs no emulators.
+
+```sh
+python -m examples.report_tool list
+python -m examples.report_tool render --run latest
+python -m examples.report_tool mutate --from latest \
+    --fault greenlee:5:timeout --fault entes:10:out_of_range \
+    --fault circutor:3:empty_response --value circutor:7:0.05
+```
+
+- `render` rebuilds `results/html/latest.html` from a saved run (`--run` takes
+  `latest`, a full run ID or a unique prefix).
+- `mutate` saves an **edited copy** of a run under a new run ID and renders the
+  report from it. The original JSON is never changed. The report labels the
+  copy as edited and lists every change; the values are not measured.
+- `--fault AMMETER:CYCLE:KIND` turns one reading into a failure. Kinds:
+  `timeout`, `connection_error`, `empty_response`, `invalid_response`,
+  `out_of_range`, and `simulated` (a valid reading marked failed, like the
+  error simulation). Messages match what the client reports for the real
+  problem.
+- `--value AMMETER:CYCLE:AMPS` replaces a reading, for example to create an
+  outlier; a value outside the configured range becomes a failure.
+- Counts, statistics, device status and run status are recomputed with the
+  same function the framework uses (`finalize_result`), so an edited run is
+  judged by the real pass/fail rules.
+
 ## Fixes to the supplied code
 
 The assignment asks for errors in the supplied emulation code to be fixed and

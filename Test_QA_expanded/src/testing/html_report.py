@@ -446,6 +446,19 @@ def _outcome_counts(run_result: Dict[str, Any]) -> Dict[str, int]:
     return counts
 
 
+def _derived_note(run_result: Dict[str, Any]) -> str:
+    derived = run_result.get("derived_from")
+    if not isinstance(derived, dict):
+        return ""
+    changes = "; ".join(str(item) for item in derived.get("modifications", []))
+    return (
+        '<p class="simulation-note"><strong>Edited copy.</strong> This run was '
+        "made from the archived run "
+        f'<code translate=\"no\">{escape(str(derived.get("run_id", "?")))}</code> '
+        f"by editing its data ({escape(changes)}). The values are not measured.</p>"
+    )
+
+
 def _tests_card(run_result: Dict[str, Any]) -> str:
     suite = run_result.get("test_suite")
     if not isinstance(suite, dict):
@@ -624,6 +637,7 @@ def render_run_report(
           <p><strong>Run ID:</strong> <code translate="no">{escape(run_id)}</code>
             &middot; <strong>Started (UTC):</strong>
             {escape(str(run_result.get('started_at', 'N/A')))}</p>
+          {_derived_note(run_result)}
           <p><strong>Sampling plan:</strong>
             {escape(_sampling_description(run_result))}
             &middot; <strong>Error simulation:</strong>

@@ -6,10 +6,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from ..utils.config import load_config
+from .faults import SIMULATED_FAILURE
 from Ammeters.client import request_current_from_ammeter
-
-
-SIMULATED_FAILURE = "SimulatedMeasurementFailure"
 
 
 def calculate_statistics(measurements: List[float]) -> Dict[str, float]:
@@ -47,6 +45,74 @@ def _outcome_statistics(
             {"mean": value, "median": value, "minimum": value, "maximum": value}
         )
     return summary
+
+
+def finalize_result(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Derive counts, statistics, status and error from the measurements.
+
+    Used by the framework after sampling and by the report tool after it edits
+    an archived run, so both always apply the same pass/fail rules.
+    """
+    mode = result["sampling"]["mode"]
+    requested_count = result["sampling"]["requested_count"]
+    measurements = result["measurements"]
+    result["sampling"]["attempted_count"] = len(measurements)
+    result["sampling"]["collected_count"] = sum(
+        measurement["value"] is not None for measurement in measurements
+    )
+    passed_measurements = [
+        measurement["value"]
+        for measurement in measurements
+        if measurement["status"] == "passed"
+    ]
+    failed_measurements = [
+        measurement["value"]
+        for measurement in measurements
+        if measurement["status"] == "failed"
+        and measurement["value"] is not None
+    ]
+    result["statistics"] = {
+        "passed": _outcome_statistics(
+            passed_measurements,
+            sum(
+                measurement["status"] == "passed"
+                for measurement in measurements
+            ),
+        ),
+        "failed": _outcome_statistics(
+            failed_measurements,
+            sum(
+                measurement["status"] == "failed"
+                for measurement in measurements
+            ),
+        ),
+    }
+
+    if len(passed_measurements) < 2:
+        result["status"] = "failed"
+        result["error"] = {
+            "type": "InsufficientMeasurements",
+            "message": "At least two valid measurements are required",
+        }
+    elif any(
+        measurement["status"] == "failed"
+        and (measurement["error"] or {}).get("type") != SIMULATED_FAILURE
+        for measurement in measurements
+    ):
+        result["status"] = "failed"
+
+    if mode == "count" and len(measurements) != requested_count:
+        result["status"] = "failed"
+        if result["error"] is None:
+            result["error"] = {
+                "type": "IncompleteSampleSet",
+                "message": (
+                    f"Expected {requested_count} measurements but collected "
+                    f"{len(measurements)}"
+                ),
+            }
+
+    return result
 
 
 class AmmeterTestFramework:
@@ -205,39 +271,6 @@ class AmmeterTestFramework:
 
         elapsed = time.monotonic() - started
         result["sampling"]["elapsed_seconds"] = elapsed
-        measurements = result["measurements"]
-        result["sampling"]["attempted_count"] = len(measurements)
-        result["sampling"]["collected_count"] = sum(
-            measurement["value"] is not None for measurement in measurements
-        )
-        passed_measurements = [
-            measurement["value"]
-            for measurement in measurements
-            if measurement["status"] == "passed"
-        ]
-        failed_measurements = [
-            measurement["value"]
-            for measurement in measurements
-            if measurement["status"] == "failed"
-            and measurement["value"] is not None
-        ]
-        result["statistics"] = {
-            "passed": _outcome_statistics(
-                passed_measurements,
-                sum(
-                    measurement["status"] == "passed"
-                    for measurement in measurements
-                ),
-            ),
-            "failed": _outcome_statistics(
-                failed_measurements,
-                sum(
-                    measurement["status"] == "failed"
-                    for measurement in measurements
-                ),
-            ),
-        }
-
         sample_times = result["sample_times_seconds"]
         span = sample_times[-1] - sample_times[0] if len(sample_times) > 1 else 0
         if span > 0:
@@ -245,29 +278,7 @@ class AmmeterTestFramework:
                 len(sample_times) - 1
             ) / span
 
-        if len(passed_measurements) < 2:
-            result["status"] = "failed"
-            result["error"] = {
-                "type": "InsufficientMeasurements",
-                "message": "At least two valid measurements are required",
-            }
-        elif any(
-            measurement["status"] == "failed"
-            and (measurement["error"] or {}).get("type") != SIMULATED_FAILURE
-            for measurement in measurements
-        ):
-            result["status"] = "failed"
-
-        if mode == "count" and len(measurements) != requested_count:
-            result["status"] = "failed"
-            if result["error"] is None:
-                result["error"] = {
-                    "type": "IncompleteSampleSet",
-                    "message": (
-                        f"Expected {requested_count} measurements but collected "
-                        f"{len(measurements)}"
-                    ),
-                }
+        finalize_result(result)
 
         return result
 
