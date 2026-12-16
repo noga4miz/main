@@ -197,6 +197,23 @@ These are automated unit tests; device communication is mocked in the
 per-device cases so the suite is repeatable and does not depend on ports being
 free. A separate live emulator campaign was also run manually.
 
+## Fixes to the supplied code
+
+The assignment asks for errors in the supplied emulation code to be fixed and
+explained. These were found by comparing the supplied baseline with its own
+README and by running it:
+
+| Problem in the supplied code | Fix |
+| --- | --- |
+| The supplied README listed ports 5000/5001/5002, but `main.py` started the emulators on 5001/5002/5003. | The configuration uses the real ports (5001, 5002, 5003). |
+| The commented-out requests in `main.py` sent `MEASURE_GREENLEE`, `MEASURE_ENTES` and `MEASURE_CIRCUTOR`. The emulators only answer their full commands (`-get_measurement`, `-get_data`, `-get_measurement -current`), so these requests could never work. The README also listed a CIRCUTOR command without `-current`. | The exact commands come from the emulator classes and are in `config.yaml`. `start_emulators` refuses to start if a configured command differs from the emulator's. |
+| `main.py` waited a fixed 5 seconds for the servers to start. | Each server signals readiness through an event (`ready_event`), so the runner waits only as long as needed and fails clearly on timeout. |
+| Restarting right after a run could fail with "address already in use". | The emulator sets `SO_REUSEADDR` on its socket. |
+| An unsupported command received no reply, so a client could wait forever. | The emulator replies `ERROR: unsupported command`; empty requests are ignored. |
+| The client printed the response and returned nothing, had no timeout, and accepted any text. | `request_current_from_ammeter` has a 5-second timeout and returns a finite float. Empty, non-numeric and non-finite responses raise explicit errors. |
+| `AmmeterTestFramework.run_test` was an empty stub and `config.yaml` had empty values. | Both were implemented (see the sections above). |
+| `requirements.txt` listed numpy, scipy, matplotlib, seaborn and pandas, none of which are needed. | Reduced to PyYAML and Plotly. |
+
 ## Design decisions and scope
 
 - The supplied `AmmeterTestFramework` is completed and reused; this project

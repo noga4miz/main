@@ -34,7 +34,7 @@ manual check.
 | R6 | Unique run ID (L88) | Done | UUID4 plus duplicate protection. |
 | R7 | Metadata storage (L89) | Done | Timestamps, status, configuration snapshot. |
 | R8 | Easy retrieval and comparison of history (L90) | Partial | Retrieval is a Python API only; comparison is a visual overlay only. Tasks T7 and T8. |
-| R9 | Fix errors in supplied code and explain the fix (L119) | Partial | README does not list the fixes. Task T3. |
+| R9 | Fix errors in supplied code and explain the fix (L119) | Done | README section "Fixes to the supplied code". |
 | R10 | Minimize external libraries (L120) | Partial | Plotly is a hard dependency of the core runner. Task T7 decides. |
 | R11 | Cross-platform compatibility (L121) | Done | 3.9-only annotations replaced; README states that only Python 3.14 was run. |
 | R12 | Clear, readable code (L122) | Done | `run_test` is long; acceptable for a POC. |
@@ -116,7 +116,7 @@ accuracy assessment or a reliable forecast.
 Small, low-risk tasks first; each is one commit and updates the tracker above.
 
 1. T2 (done): Python version statement and 3.8-safe annotations (R11).
-2. T3: README section listing the fixes made to the supplied code (R9).
+2. T3 (done): README section listing the fixes made to the supplied code (R9).
 3. T4: Automated proof for `main.py`, live emulator integration, and real
    statistics (R1, R3, R5).
 4. T5: Curated sample results in the repository (R13).
