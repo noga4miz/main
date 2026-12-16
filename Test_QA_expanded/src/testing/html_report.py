@@ -21,6 +21,7 @@ STATISTIC_LABELS = {
 }
 MAX_COMPARISON_RUNS = 5
 PROJECTION_CYCLES = 10
+TREND_WINDOW = 5
 OUTCOME_COLORS = {"passed": "#22c55e", "failed": "#ef4444"}
 
 
@@ -70,13 +71,16 @@ def _error_simulation_description(run_result: Dict[str, Any]) -> str:
     )
     if not simulation.get("enabled", False):
         return "Disabled"
-    rate = simulation.get("failure_percentage", 0)
+    failure_count = simulation.get("failures_per_ammeter", 0)
     if (
-        isinstance(rate, bool)
-        or not isinstance(rate, int)
+        isinstance(failure_count, bool)
+        or not isinstance(failure_count, int)
     ):
         return "Enabled"
-    return f"Enabled · {rate}% simulated failure chance per in-range reading"
+    return (
+        f"Enabled · target {failure_count} per ammeter; "
+        f"{_outcome_counts(run_result)['simulated']} injected in this run"
+    )
 
 
 def _comparison_limit(run_result: Dict[str, Any]) -> int:
@@ -141,32 +145,38 @@ def _measurement_records(result: Dict[str, Any]) -> list[Dict[str, Any]]:
     return records
 
 
-def _linear_projection(
+def _passed_numeric_records(
     records: Sequence[Dict[str, Any]],
-) -> Optional[Dict[str, list[float]]]:
-    passed = [
+) -> list[Dict[str, Any]]:
+    return [
         record
         for record in records
         if record["status"] == "passed" and record["value"] is not None
     ]
-    if len(passed) < 2:
+
+
+def _moving_average_projection(
+    records: Sequence[Dict[str, Any]],
+) -> Optional[Dict[str, list[float]]]:
+    passed = _passed_numeric_records(records)
+    if not passed:
         return None
 
-    x_values = [float(record["cycle"]) for record in passed]
-    y_values = [float(record["value"]) for record in passed]
-    mean_x = statistics.mean(x_values)
-    mean_y = statistics.mean(y_values)
-    denominator = sum((x - mean_x) ** 2 for x in x_values)
-    if denominator == 0:
-        return None
-    slope = sum(
-        (x - mean_x) * (y - mean_y) for x, y in zip(x_values, y_values)
-    ) / denominator
-    intercept = mean_y - slope * mean_x
-    first_cycle = min(x_values)
-    last_cycle = max(x_values)
-    trend_x = [first_cycle, last_cycle]
-    trend_y = [intercept + slope * cycle for cycle in trend_x]
+    trend_x = []
+    trend_y = []
+    window = []
+    for record in passed:
+        window.append(float(record["value"]))
+        if len(window) > TREND_WINDOW:
+            window.pop(0)
+        trend_x.append(float(record["cycle"]))
+        trend_y.append(statistics.mean(window))
+
+    recent_values = [float(record["value"]) for record in passed[-TREND_WINDOW:]]
+    baseline = statistics.mean(recent_values)
+    projection_low = min(recent_values)
+    projection_high = max(recent_values)
+    last_cycle = max(float(record["cycle"]) for record in records)
     projection_x = [
         float(cycle)
         for cycle in range(
@@ -174,12 +184,15 @@ def _linear_projection(
             int(last_cycle) + PROJECTION_CYCLES + 1,
         )
     ]
-    projection_y = [intercept + slope * cycle for cycle in projection_x]
+    projection_y = [baseline] * len(projection_x)
     return {
         "trend_x": trend_x,
         "trend_y": trend_y,
         "projection_x": projection_x,
         "projection_y": projection_y,
+        "projection_low": [projection_low] * len(projection_x),
+        "projection_high": [projection_high] * len(projection_x),
+        "projection_sample_count": [float(len(recent_values))],
     }
 
 
@@ -197,6 +210,22 @@ def _measurement_chart(
         run_id = _run_id(run)
         started_at = str(run.get("started_at", "Unknown date")).replace("T", " ")
         run_label = escape(f"{started_at} | {run_id[:8]}")
+
+        passed_records = _passed_numeric_records(records)
+        if passed_records:
+            figure.add_trace(
+                go.Scatter(
+                    x=[record["cycle"] for record in passed_records],
+                    y=[record["value"] for record in passed_records],
+                    mode="lines",
+                    name=f"Reading sequence · {run_label}",
+                    legendgroup=f"{run_id}-readings",
+                    showlegend=False,
+                    connectgaps=False,
+                    line={"color": "#717780", "width": 1},
+                    hoverinfo="skip",
+                )
+            )
 
         for outcome in ("passed", "failed"):
             points = [
@@ -220,17 +249,21 @@ def _measurement_chart(
                     },
                     customdata=[
                         [
-                            str(
-                                record["error"].get("message", "")
-                                if isinstance(record.get("error"), dict)
-                                else ""
-                            )
+                            escape(outcome.title()),
+                            escape(
+                                str(
+                                    record["error"].get("message", "")
+                                    if isinstance(record.get("error"), dict)
+                                    else ""
+                                )
+                            ),
                         ]
                         for record in points
                     ],
                     hovertemplate=(
                         "Cycle %{x}<br>Current %{y:.6f} A"
-                        "<br>Issue: %{customdata[0]}"
+                        "<br>Outcome: %{customdata[0]}"
+                        "<br>%{customdata[1]}"
                         "<extra>%{fullData.name}</extra>"
                     ),
                 )
@@ -239,30 +272,70 @@ def _measurement_chart(
     if not figure.data:
         return '<p class="empty">No numeric readings were collected for this ammeter.</p>'
 
-    projection = _linear_projection(latest_records)
+    projection = _moving_average_projection(latest_records)
     if projection is not None:
+        figure.add_trace(
+            go.Scatter(
+                x=projection["projection_x"],
+                y=projection["projection_low"],
+                mode="lines",
+                line={"width": 0},
+                showlegend=False,
+                hoverinfo="skip",
+            )
+        )
+        figure.add_trace(
+            go.Scatter(
+                x=projection["projection_x"],
+                y=projection["projection_high"],
+                mode="lines",
+                line={"width": 0},
+                fill="tonexty",
+                fillcolor="rgba(251,191,36,0.12)",
+                name=f"Recent {TREND_WINDOW}-reading range",
+                hoverinfo="skip",
+            )
+        )
         figure.add_trace(
             go.Scatter(
                 x=projection["trend_x"],
                 y=projection["trend_y"],
                 mode="lines",
-                name="Trend line · latest run",
-                line={"color": "#e5e7eb", "width": 2},
-                hovertemplate="Trend<br>Cycle %{x}<br>%{y:.6f} A<extra></extra>",
+                name=f"Moving average · last {TREND_WINDOW} passed",
+                line={"color": "#f4f4f5", "width": 2.5},
+                hovertemplate=(
+                    "Moving average<br>Cycle %{x}<br>"
+                    "Average: %{y:.6f} A<extra></extra>"
+                ),
             )
         )
         figure.add_trace(
             go.Scatter(
                 x=projection["projection_x"],
                 y=projection["projection_y"],
-                mode="lines",
-                name=f"Projection · next {PROJECTION_CYCLES} cycles",
-                line={"color": "#fbbf24", "width": 2, "dash": "dash"},
+                mode="lines+markers",
+                name=f"Baseline projection · next {PROJECTION_CYCLES}",
+                marker={"color": "#fbbf24", "size": 5},
+                line={"color": "#fbbf24", "width": 2.5, "dash": "dash"},
                 hovertemplate=(
-                    "Illustrative projection<br>Cycle %{x}<br>"
+                    "Projection baseline<br>Cycle %{x}<br>"
+                    "Mean of last %{customdata:.0f} passed readings: "
                     "%{y:.6f} A<extra></extra>"
                 ),
+                customdata=[
+                    projection["projection_sample_count"][0]
+                ] * len(projection["projection_x"]),
             )
+        )
+        figure.add_vrect(
+            x0=projection["projection_x"][0],
+            x1=projection["projection_x"][-1],
+            fillcolor="rgba(251,191,36,0.04)",
+            line={"color": "#fbbf24", "width": 1, "dash": "dot"},
+            layer="below",
+            annotation_text="Projection zone",
+            annotation_position="top left",
+            annotation_font_color="#fbbf24",
         )
 
     figure.update_layout(
@@ -296,10 +369,14 @@ def _measurement_chart(
         '<figure class="chart-figure">'
         f"{figure_html}"
         "<figcaption><span class=\"legend-pass\">Green circles: passed.</span> "
-        "<span class=\"legend-fail\">Red crosses: failed.</span> The solid "
-        "white trend line and dashed amber projection use passed readings from "
-        "the latest run only. The projection covers 10 future cycles and is "
-        "illustrative, not a prediction: emulator readings are randomized."
+        "<span class=\"legend-fail\">Red crosses: failed.</span> A thin gray "
+        "line connects passing readings only. Failed points stay visible but "
+        "are excluded from the connector, moving average, and projection. The white "
+        f"line is a {TREND_WINDOW}-reading moving average of passing values. "
+        "The amber dashed baseline projects the average of the latest passing "
+        f"values through the next {PROJECTION_CYCLES} cycles; the shaded area "
+        "shows the range of those recent values. This is a visual reference, "
+        "not a reliable prediction: emulator readings are randomized."
         "</figcaption></figure>"
     )
 
@@ -372,10 +449,16 @@ def _failure_details(records: Sequence[Dict[str, Any]]) -> str:
 
 
 def _outcome_counts(run_result: Dict[str, Any]) -> Dict[str, int]:
-    counts = {"passed": 0, "failed": 0}
+    counts = {"passed": 0, "failed": 0, "simulated": 0}
     for result in run_result.get("ammeters", {}).values():
         for record in _measurement_records(result):
             counts[record["status"]] += 1
+            error = record.get("error")
+            if (
+                isinstance(error, dict)
+                and error.get("type") == "SimulatedMeasurementFailure"
+            ):
+                counts["simulated"] += 1
     return counts
 
 
@@ -462,6 +545,13 @@ def render_run_report(
             f"{passed_count} passed; {failed_count} failed; "
             f"{_format_number(sampling.get('elapsed_seconds'))} seconds"
         )
+        simulated_count = sum(
+            isinstance(record.get("error"), dict)
+            and record["error"].get("type") == "SimulatedMeasurementFailure"
+            for record in records
+        )
+        if simulated_count:
+            sampling_details += f"; {simulated_count} simulated failures"
         actual_frequency = sampling.get("actual_sampling_frequency_hz")
         if sampling.get("mode") == "duration" and actual_frequency is not None:
             sampling_details += (
@@ -543,10 +633,13 @@ def render_run_report(
             <p>Each graph is for one ammeter. Green circles passed the configured
               range check; red crosses failed. The legend identifies the run
               date and ID. You can compare 1 to 5 recent runs.</p>
-            <p>The white line is a linear trend fitted to passing readings from
-              the latest run. The amber dashed line extends that trend by 10
-              cycles. These emulators generate randomized values, so the
-              projection is illustrative only and is not a prediction.</p>
+            <p>The thin gray line connects measurements in cycle order. The
+              white line smooths the last 5 passing readings (moving average).
+              The amber dashed line is a baseline: the average of up to the
+              last 5 passing readings, extended 10 cycles. Its shaded area is
+              the range of those readings. This explains the calculation; it
+              is not a reliable prediction because emulator readings are
+              randomized.</p>
             <p class="note">These are randomized emulator readings, not
               measurements from physical equipment. A change in the line does
               not demonstrate physical measurement accuracy. When error
@@ -559,6 +652,10 @@ def render_run_report(
               <dt>Passed / failed</dt>
               <dd>Each attempt is checked against the configured range. The
                 runner continues through the sampling plan after a failure.</dd>
+              <dt>Simulated failures</dt>
+              <dd>The configured number is injected per ammeter when enough
+                readings pass. Hover on a red cross to see its number within
+                that injected set.</dd>
               <dt>Mean</dt><dd>The average for numeric readings in that outcome group.</dd>
               <dt>Median</dt><dd>The middle value after sorting that outcome group.</dd>
               <dt>Standard deviation</dt>

@@ -81,22 +81,22 @@ rounding readings to whole amperes.
 The current configuration requests 50 attempts per ammeter. The configuration
 also holds the device ports, exact emulator commands, and valid current ranges.
 Its `testing.error_simulation` section deliberately marks a configurable
-percentage of otherwise in-range readings as failed so the reporting path can
-be exercised. It is enabled at 5% for this demo; set `enabled: false` to
-disable simulated failures:
+number of otherwise in-range readings as failed so the reporting path can
+be exercised. It is enabled for three readings per ammeter per run; set
+`enabled: false` to disable simulated failures:
 
 ```yaml
 testing:
   error_simulation:
     enabled: true
-    failure_percentage: 5
+    failures_per_ammeter: 3
 ```
 
-`measurements_count` is an integer because it counts attempts. `failure_percentage`
-is also configured as a whole number from `0` to `100` because it is a
-percentage; for example, `5` means a 5% chance, not 5 failed readings out of
-50. The number of simulated failures in a run is random and is not guaranteed
-to equal exactly 5% of attempts.
+`measurements_count` counts all attempts and is an integer. The simulation also
+uses a direct count: `failures_per_ammeter: 3` means three in-range readings
+will be marked as simulated failures for each device. If fewer eligible
+readings pass, fewer simulated failures can be injected; the actual count is
+recorded in JSON and shown in the report.
 
 The simulation does not alter the numeric reading. It marks that attempt as a
 simulated failure, records the reason, and continues the rest of the sampling
@@ -142,10 +142,16 @@ The run report shows:
 - Passed/failed measurement totals and passed/failed device totals at the top.
 - Exactly three interactive graphs: one per ammeter, with passed points in
   green and failed points in red.
-- A linear trend line based on passed points from the latest run, plus a
-  dashed projection over the next 10 cycles. Both are explicitly illustrative:
-  the emulators generate random values, so the projection is not a prediction.
+- A thin gray line connecting passing readings in cycle order only. Failed
+  points remain visible in red but are excluded from this line and both trend
+  calculations.
+- A white five-passing-reading moving average, plus an amber baseline
+  projection: the mean of up to the latest five passed readings extended over
+  the next 10 cycles. The shaded band shows that recent range. These are
+  descriptive/illustrative, not a reliable prediction of random emulator data.
 - Run dates and IDs in the legend; hover to inspect individual cycle values.
+- Each simulated-failure tooltip identifies its ordinal (for example,
+  “failure 2 of 3”) and the report shows the actual injected total.
 - Separate statistics for passed and failed numeric readings, plus failure
   details for attempts without a valid numeric point.
 - Errors and the latest run's sampling plan.
@@ -162,9 +168,9 @@ and should not be read as a physical-accuracy trend.
 The JSON archive can also be accessed from Python using `save_run`, `load_run`,
 `list_runs`, and `load_runs` in `src.testing.result_store`.
 
-The complete JSON and HTML for every local run are generated under `results/`.
-That directory is intentionally ignored by Git so repeated runs do not add
-machine-specific output to the source repository.
+JSON archives and the rolling latest HTML report are generated under
+`results/`. That directory is intentionally ignored by Git so repeated runs do
+not add machine-specific output to the source repository.
 
 ## Run the automated checks
 
@@ -183,7 +189,7 @@ python -m unittest discover -s tests -v
 | Sampling timing | Deterministic duration/frequency test and duration-mode integration test | Samples follow the configured interval and the run covers the configured duration |
 | Statistics | Known-value mean, median, sample standard deviation, minimum, and maximum test; pass/fail groups checked separately | Every reported statistic matches its expected value; sample deviation requires at least two numeric values |
 | Saving and retrieving results | JSON round-trip, unique IDs, duplicate protection, and filename/ID validation | Archived run loads back with the same data and is discoverable in history |
-| Error handling | Out-of-range reading, connection failure, wrong emulator command, invalid port, and invalid error-simulation percentage | Failures are explicit in the result or validation error; the requested sampling plan continues where possible |
+| Error handling | Out-of-range reading, connection failure, wrong emulator command, invalid port, and invalid simulated-failure count | Failures are explicit in the result or validation error; the requested sampling plan continues where possible |
 
 These are automated unit tests; device communication is mocked in the
 per-device cases so the suite is repeatable and does not depend on ports being

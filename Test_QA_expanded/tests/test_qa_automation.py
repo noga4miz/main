@@ -15,7 +15,8 @@ from Ammeters.client import request_current_from_ammeter
 from main import start_emulators
 from examples import run_tests
 from src.testing.html_report import (
-    _linear_projection,
+    _moving_average_projection,
+    _passed_numeric_records,
     generate_report,
     render_run_report,
 )
@@ -134,20 +135,20 @@ class ConfigurationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "in 1..5"):
             validate_config(config)
 
-    def test_error_simulation_percentage_must_be_integer_in_range(self):
+    def test_simulated_failure_count_must_be_non_negative_integer(self):
         config = _count_mode_config()
-        for invalid_percentage in (-1, 101, 5.0, True):
-            with self.subTest(invalid_percentage=invalid_percentage):
+        for invalid_count in (-1, 3.0, True):
+            with self.subTest(invalid_count=invalid_count):
                 config["testing"]["error_simulation"][
-                    "failure_percentage"
-                ] = invalid_percentage
-                with self.assertRaisesRegex(ValueError, "failure_percentage"):
+                    "failures_per_ammeter"
+                ] = invalid_count
+                with self.assertRaisesRegex(ValueError, "failures_per_ammeter"):
                     validate_config(config)
-        for valid_percentage in (0, 100):
-            with self.subTest(valid_percentage=valid_percentage):
+        for valid_count in (0, 3):
+            with self.subTest(valid_count=valid_count):
                 config["testing"]["error_simulation"][
-                    "failure_percentage"
-                ] = valid_percentage
+                    "failures_per_ammeter"
+                ] = valid_count
                 validate_config(config)
 
     def test_invalid_port_is_rejected(self):
@@ -306,25 +307,47 @@ class MeasurementTests(unittest.TestCase):
         config = _count_mode_config()
         config["testing"]["error_simulation"] = {
             "enabled": True,
-            "failure_percentage": 50,
+            "failures_per_ammeter": 2,
         }
+        config["testing"]["sampling"]["measurements_count"] = 4
         request_current.return_value = 0.25
         with tempfile.TemporaryDirectory() as directory:
             framework = AmmeterTestFramework(_write_config(directory, config))
         with patch.object(
             framework._error_random,
-            "randrange",
-            side_effect=[1, 90, 2],
+            "sample",
+            side_effect=lambda population, count: list(population[:count]),
         ):
             result = framework.run_test("greenlee")
         self.assertEqual(result["status"], "failed")
-        self.assertEqual(result["statistics"]["passed"]["count"], 1)
+        self.assertEqual(result["statistics"]["passed"]["count"], 2)
         self.assertEqual(result["statistics"]["failed"]["count"], 2)
         self.assertEqual(
             result["measurements"][0]["error"]["type"],
             "SimulatedMeasurementFailure",
         )
-        self.assertEqual(request_current.call_count, 3)
+        self.assertEqual(
+            result["error_simulation"]["configured_failures_per_ammeter"],
+            2,
+        )
+        self.assertEqual(result["error_simulation"]["injected_failure_count"], 2)
+        simulated = [
+            reading
+            for reading in result["measurements"]
+            if reading["error"] is not None
+        ]
+        self.assertEqual(
+            [
+                (reading["cycle"], reading["error"]["failure_number"])
+                for reading in simulated
+            ],
+            [(1, 1), (2, 2)],
+        )
+        self.assertEqual(
+            simulated[0]["error"]["message"],
+            "Simulated failure 1 of 2 injected for this ammeter",
+        )
+        self.assertEqual(request_current.call_count, 4)
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_duration_mode_collects_readings(self, request_current):
@@ -412,8 +435,14 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertIn("Measurement cycle", report)
         self.assertIn("Mean", report)
         self.assertNotIn("actual rate", report)
-        self.assertIn("white trend line", report)
-        self.assertIn("projection covers 10 future cycles", report)
+        self.assertIn("thin gray line connects passing readings only", report)
+        self.assertIn(
+            "Failed points stay visible but are excluded from the connector",
+            report,
+        )
+        self.assertIn("white line smooths the last 5 passing readings", report)
+        self.assertIn("extended 10 cycles", report)
+        self.assertIn("Reading sequence", report)
         self.assertIn("Passed readings", report)
         self.assertIn("Failed readings", report)
 
@@ -428,9 +457,14 @@ class ResultAndReportTests(unittest.TestCase):
         failed_reading = greenlee["measurements"][1]
         failed_reading["status"] = "failed"
         failed_reading["error"] = {
-            "type": "ValueError",
-            "message": "Outside configured range",
+            "type": "SimulatedMeasurementFailure",
+            "message": "Simulated failure 1 of 1 injected for this ammeter",
+            "failure_number": 1,
+            "failure_count": 1,
         }
+        run["configuration"]["testing"]["error_simulation"].update(
+            {"enabled": True, "failures_per_ammeter": 1}
+        )
         greenlee["status"] = "failed"
         greenlee["statistics"]["passed"]["count"] = 2
         greenlee["statistics"]["failed"] = {
@@ -448,7 +482,8 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertIn("Passed readings</span>", report)
         self.assertIn("Failed readings</span>", report)
         self.assertIn("Red crosses: failed.", report)
-        self.assertIn("Outside configured range", report)
+        self.assertIn("Simulated failure 1 of 1 injected", report)
+        self.assertIn("target 1 per ammeter; 1 injected in this run", report)
         self.assertIn("#22c55e", report)
         self.assertIn("#ef4444", report)
 
@@ -456,19 +491,31 @@ class ResultAndReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "valid run ID"):
             render_run_report({"run_id": "../history"})
 
-    def test_projection_uses_passed_values_and_extends_ten_cycles(self):
-        projection = _linear_projection(
-            [
-                {"cycle": 1, "value": 10.0, "status": "passed"},
-                {"cycle": 2, "value": 20.0, "status": "passed"},
-                {"cycle": 3, "value": 1000.0, "status": "failed"},
-            ]
+    def test_moving_average_and_projection_use_recent_passed_values(self):
+        records = [
+            {"cycle": 1, "value": 10.0, "status": "passed"},
+            {"cycle": 2, "value": 20.0, "status": "passed"},
+            {"cycle": 3, "value": 1000.0, "status": "failed"},
+            {"cycle": 4, "value": 40.0, "status": "passed"},
+            {"cycle": 5, "value": 50.0, "status": "passed"},
+            {"cycle": 6, "value": 60.0, "status": "passed"},
+        ]
+        self.assertEqual(
+            [record["cycle"] for record in _passed_numeric_records(records)],
+            [1, 2, 4, 5, 6],
         )
+        projection = _moving_average_projection(records)
         self.assertIsNotNone(projection)
-        self.assertEqual(projection["trend_y"], [10.0, 20.0])
-        self.assertEqual(projection["projection_x"][0], 2.0)
-        self.assertEqual(projection["projection_x"][-1], 12.0)
-        self.assertEqual(projection["projection_y"][-1], 120.0)
+        self.assertEqual(projection["trend_x"], [1.0, 2.0, 4.0, 5.0, 6.0])
+        self.assertEqual(
+            projection["trend_y"],
+            [10.0, 15.0, 70 / 3, 30.0, 36.0],
+        )
+        self.assertEqual(projection["projection_x"][0], 6.0)
+        self.assertEqual(projection["projection_x"][-1], 16.0)
+        self.assertEqual(projection["projection_y"], [36.0] * 11)
+        self.assertEqual(projection["projection_low"], [10.0] * 11)
+        self.assertEqual(projection["projection_high"], [60.0] * 11)
 
     def test_report_overlays_run_measurements_with_dates(self):
         config = _count_mode_config()

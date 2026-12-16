@@ -108,6 +108,11 @@ class AmmeterTestFramework:
                 "passed": _outcome_statistics([], 0),
                 "failed": _outcome_statistics([], 0),
             },
+            "error_simulation": {
+                "enabled": False,
+                "configured_failures_per_ammeter": 0,
+                "injected_failure_count": 0,
+            },
             "error": None,
         }
 
@@ -157,6 +162,41 @@ class AmmeterTestFramework:
                 "type": type(exc).__name__,
                 "message": str(exc),
             }
+
+        simulation = self.config["testing"].get("error_simulation", {})
+        configured_failures = simulation.get("failures_per_ammeter", 0)
+        injected_failures = 0
+        if simulation.get("enabled", False):
+            eligible = [
+                measurement
+                for measurement in result["measurements"]
+                if measurement["status"] == "passed"
+            ]
+            injectable_count = min(
+                configured_failures,
+                max(0, len(eligible) - 2),
+            )
+            selected = sorted(
+                self._error_random.sample(eligible, injectable_count),
+                key=lambda measurement: measurement["cycle"],
+            )
+            injected_failures = len(selected)
+            for failure_number, measurement in enumerate(selected, start=1):
+                measurement["status"] = "failed"
+                measurement["error"] = {
+                    "type": "SimulatedMeasurementFailure",
+                    "message": (
+                        f"Simulated failure {failure_number} of "
+                        f"{injected_failures} injected for this ammeter"
+                    ),
+                    "failure_number": failure_number,
+                    "failure_count": injected_failures,
+                }
+        result["error_simulation"] = {
+            "enabled": simulation.get("enabled", False),
+            "configured_failures_per_ammeter": configured_failures,
+            "injected_failure_count": injected_failures,
+        }
 
         elapsed = time.monotonic() - started
         result["sampling"]["elapsed_seconds"] = elapsed
@@ -254,21 +294,6 @@ class AmmeterTestFramework:
                         f"{lower_bound}..{upper_bound} A"
                     ),
                 }
-            else:
-                simulation = self.config["testing"].get("error_simulation", {})
-                if (
-                    simulation.get("enabled", False)
-                    and self._error_random.randrange(100)
-                    < simulation.get("failure_percentage", 0)
-                ):
-                    error = {
-                        "type": "SimulatedMeasurementFailure",
-                        "message": (
-                            "Simulated measurement failure "
-                            f"(configured rate: "
-                            f"{simulation['failure_percentage']}%)"
-                        ),
-                    }
         except (OSError, ValueError) as exc:
             error = {
                 "type": type(exc).__name__,

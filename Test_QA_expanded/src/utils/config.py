@@ -66,20 +66,21 @@ def validate_config(config: Dict[str, Any]) -> None:
     error_simulation = _require_mapping(
         testing.get(
             "error_simulation",
-            {"enabled": False, "failure_percentage": 0},
+            {"enabled": False, "failures_per_ammeter": 0},
         ),
         "testing.error_simulation",
     )
     if not isinstance(error_simulation.get("enabled"), bool):
         raise ValueError("testing.error_simulation.enabled must be a boolean")
-    failure_percentage = error_simulation.get("failure_percentage")
+    failures_per_ammeter = error_simulation.get("failures_per_ammeter")
     if (
-        isinstance(failure_percentage, bool)
-        or not isinstance(failure_percentage, int)
-        or not 0 <= failure_percentage <= 100
+        isinstance(failures_per_ammeter, bool)
+        or not isinstance(failures_per_ammeter, int)
+        or failures_per_ammeter < 0
     ):
         raise ValueError(
-            "testing.error_simulation.failure_percentage must be an integer in 0..100"
+            "testing.error_simulation.failures_per_ammeter must be a "
+            "non-negative integer"
         )
 
     ammeters = _require_mapping(config.get("ammeters"), "ammeters")
