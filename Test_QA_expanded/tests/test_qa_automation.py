@@ -23,7 +23,7 @@ from src.testing.html_report import (
     generate_report,
     render_run_report,
 )
-from src.testing.result_store import list_runs, load_run, save_run
+from src.testing.result_store import list_runs, load_run, load_runs, save_run
 from src.testing.run_editor import mutate_run
 from src.testing import suite_runner
 from src.testing.fault_injection import FaultController, build_fault_plan
@@ -75,7 +75,6 @@ def _device_result(config, ammeter_type):
             "actual_sampling_frequency_hz": 2.0,
         },
         "measurements": reading_records,
-        "sample_times_seconds": [0.0, 0.5, 1.0],
         "statistics": {
             "passed": passed_statistics,
             "failed": empty_statistics,
@@ -878,6 +877,8 @@ class ResultAndReportTests(unittest.TestCase):
             path = save_run(run, directory)
             self.assertEqual(load_run(run["run_id"], directory), run)
             self.assertEqual(list_runs(directory), [run])
+            self.assertEqual(load_runs(directory, [run["run_id"]]), [run])
+            self.assertEqual(load_runs(directory), [run])
             with self.assertRaises(FileExistsError):
                 save_run(run, directory)
             self.assertTrue(path.is_file())
@@ -974,6 +975,37 @@ class ResultAndReportTests(unittest.TestCase):
             r"Injected faults</span>\s*<strong class=\"sim-number\">1</strong>",
         )
         self.assertIn("Simulated failure 1 of 1", report)
+
+    def test_report_tables_and_graphs_follow_the_configuration(self):
+        run = _run_result(_count_mode_config())
+        analysis = run["configuration"]["analysis"]
+        analysis["statistical_metrics"] = [
+            "mean", "median", "standard_deviation", "minimum", "maximum",
+        ]
+        analysis["visualization"]["enabled"] = False
+        report = render_run_report(run)
+        self.assertNotIn("<th>CV", report)
+        self.assertNotIn("coefficient of variation", report)
+        self.assertNotIn('class="plotly-graph-div"', report)
+        self.assertNotIn("How to read the graphs", report)
+        self.assertIn("Results per device", report)
+        self.assertIn("Median (A)", report)
+
+        analysis["visualization"]["enabled"] = True
+        analysis["statistical_metrics"] = list(analysis["statistical_metrics"]) + [
+            "coefficient_of_variation_percent"
+        ]
+        with_everything = render_run_report(run)
+        self.assertEqual(with_everything.count('class="plotly-graph-div"'), 3)
+        self.assertIn("<th>CV</th>", with_everything)
+
+    def test_configuration_rejects_unknown_statistics(self):
+        config = _count_mode_config()
+        config["analysis"]["statistical_metrics"] = list(
+            config["analysis"]["statistical_metrics"]
+        ) + ["kurtosis"]
+        with self.assertRaisesRegex(ValueError, "unknown metric"):
+            validate_config(config)
 
     def test_html_report_works_without_plotly(self):
         report_module = __import__(

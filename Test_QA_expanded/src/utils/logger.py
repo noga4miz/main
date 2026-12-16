@@ -1,10 +1,10 @@
 import logging
-import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Union
+from typing import Union
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+from .config import PROJECT_ROOT
+
 LOG_FORMAT = "%(asctime)s %(levelname)-7s %(message)s"
 
 
@@ -19,8 +19,7 @@ def logs_directory(output_directory: Union[str, Path] = "results") -> Path:
 class TestLogger:
     """Logger that writes one log file per test run.
 
-    The file gets every message from DEBUG up; the console (off by default)
-    shows INFO and above. Call `close()` when the run ends.
+    The file gets every message from DEBUG up. Call `close()` when the run ends.
     """
 
     __test__ = False  # not a test class, despite the name
@@ -29,16 +28,15 @@ class TestLogger:
         self,
         test_name: str,
         output_directory: Union[str, Path] = "results",
-        console: bool = False,
     ):
         self._test_name = test_name
         self.log_directory = logs_directory(output_directory)
         self.log_directory.mkdir(parents=True, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.log_path = self.log_directory / f"{timestamp}_{test_name}.log"
-        self.logger = self._setup_logger(console)
+        self.logger = self._setup_logger()
 
-    def _setup_logger(self, console: bool) -> logging.Logger:
+    def _setup_logger(self) -> logging.Logger:
         # A unique name per log file, so two runs never share handlers.
         logger = logging.getLogger(f"ammeter_test.{self.log_path.name}")
         logger.setLevel(logging.DEBUG)
@@ -50,11 +48,6 @@ class TestLogger:
         file_handler.setFormatter(formatter)
         logger.addHandler(file_handler)
 
-        if console:
-            console_handler = logging.StreamHandler(sys.stdout)
-            console_handler.setLevel(logging.INFO)
-            console_handler.setFormatter(formatter)
-            logger.addHandler(console_handler)
         return logger
 
     def info(self, message: str):

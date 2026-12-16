@@ -65,7 +65,8 @@ that one needs a trusted reference measurement (see the README's assumptions).
 - Validated YAML configuration for sampling, devices, analysis, and results.
 - Aligned emulator ports and commands with the three supplied emulators.
 - Reused the supplied shared testing framework and client.
-- Implemented emulator startup, readiness checks, and cleanup in the runner.
+- Implemented emulator startup and readiness checks in the runner, and
+  emulator control (stop, restart, fault modes) for fault injection.
 - Added count-based and duration/frequency sampling modes.
 - Added measurement statistics, explicit per-reading outcomes, and error
   handling.
@@ -88,15 +89,18 @@ See the README's coverage table for each test group and its success condition.
 
 ## Current operating configuration
 
-The default configuration requests 50 measurement attempts per ammeter and
-injects three simulated failures per ammeter. Both settings are configurable
+The default configuration requests 50 measurement attempts per ammeter,
+injects three random faults per ammeter by switching real emulators off or
+into fault modes (seeded and recorded), uses a 2-second client timeout and
+stops sampling a device after 5 failed requests in a row. All are configurable
 in [`config/config.yaml`](config/config.yaml). Count-based sampling is the
-default; duration/frequency sampling is also supported.
+default; count with a frequency and duration/frequency sampling are also
+supported.
 
-Each run is archived as JSON, and the HTML report presents all three devices.
-The report defaults to the latest run and can compare up to five recent runs.
-Trend lines describe randomized emulator output; they are not a physical
-accuracy assessment or a reliable forecast.
+Each run is archived as JSON with a log file, and the HTML report presents
+all three devices, the automated test results and, if configured, up to five
+recent runs. The moving average and mean band describe randomized emulator
+output; they are not a physical accuracy assessment or a forecast.
 
 ## Decisions and constraints
 
@@ -111,6 +115,11 @@ accuracy assessment or a reliable forecast.
   Do not claim physical accuracy without a trusted calibrated reference.
 - Use sample standard deviation; at least two numeric readings are required
   for that statistic.
+- Produce failures by controlling the real emulators, never by relabelling a
+  valid reading. Injected faults are reported separately from real failures
+  and do not fail a device.
+- Report consistency as the coefficient of variation; claim no accuracy.
+- Every configuration key must have an effect or be removed (audited in T18).
 
 ## Remaining work, in order
 
@@ -126,7 +135,7 @@ the test suite passing.
 | T15 | Align the report, the JSON edit tool and tests with injected faults (the tool can label an edit as injected or as a real failure). | Done |
 | T16 | README section "Assumptions and requirement ambiguities". | Done |
 | T17 | Consistency metric (coefficient of variation) per device and run: the "performance consistency" bonus. | Done |
-| T18 | Audit for unused or duplicated code and configuration, make documentation and report text match the final behavior, regenerate the sample results. | Open |
+| T18 | Audit for unused or duplicated code and configuration, make documentation and report text match the final behavior, regenerate the sample results. | Done |
 | T8 | Capacity/load experiment (see below). | Blocked: needs the load and failure definitions |
 
 ## Capacity/load experiment (required by the project owner)

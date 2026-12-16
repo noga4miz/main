@@ -38,13 +38,17 @@ ammeters:
     current_range_a: [0.001, 0.1]
 
 analysis:
+  # Columns of the report tables. The five required statistics must be listed;
+  # coefficient_of_variation_percent is optional.
   statistical_metrics:
     - mean
     - median
     - standard_deviation
     - minimum
     - maximum
+    - coefficient_of_variation_percent
   visualization:
+    # false: tables only, no graphs
     enabled: true
     plot_types:
       - measurements_by_sample

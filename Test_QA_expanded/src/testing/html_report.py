@@ -26,6 +26,14 @@ STATISTIC_KEYS = (
     "maximum",
     "coefficient_of_variation_percent",
 )
+METRIC_LABELS = {
+    "mean": "Mean",
+    "median": "Median",
+    "standard_deviation": "Std dev",
+    "minimum": "Min",
+    "maximum": "Max",
+    "coefficient_of_variation_percent": "CV",
+}
 MAX_COMPARISON_RUNS = 5
 TREND_WINDOW = 5
 COLORS = {
@@ -102,6 +110,39 @@ def _error_simulation_description(run_result: Dict[str, Any]) -> str:
             description += f", seed {seeds.pop()}"
         description += ")"
     return description
+
+
+def _report_metrics(run_result: Dict[str, Any]) -> List[str]:
+    """Statistics shown in the tables: `analysis.statistical_metrics`."""
+    configured = (
+        run_result.get("configuration", {})
+        .get("analysis", {})
+        .get("statistical_metrics")
+    )
+    if not isinstance(configured, list):
+        return list(STATISTIC_KEYS)
+    return [key for key in STATISTIC_KEYS if key in configured]
+
+
+def _charts_enabled(run_result: Dict[str, Any]) -> bool:
+    """Graphs are drawn when `analysis.visualization` asks for them."""
+    visualization = (
+        run_result.get("configuration", {}).get("analysis", {}).get("visualization")
+    )
+    if not isinstance(visualization, dict):
+        return True
+    return bool(visualization.get("enabled", True)) and (
+        "measurements_by_sample" in visualization.get("plot_types", [])
+    )
+
+
+def _metric_headers(metrics: Sequence[str], unit: str = "") -> str:
+    return "".join(
+        f"<th>{METRIC_LABELS[key]}"
+        + (f" ({unit})" if unit and key != "coefficient_of_variation_percent" else "")
+        + "</th>"
+        for key in metrics
+    )
 
 
 def _comparison_limit(run_result: Dict[str, Any]) -> int:
@@ -385,19 +426,21 @@ def _measurement_chart(
     return f'<figure class="chart-figure">{figure_html}</figure>'
 
 
-def _statistics_cells(summary: Dict[str, Any]) -> str:
-    cells = [
-        f"<td>{escape(_format_number(summary[key]))}</td>"
-        for key in STATISTIC_KEYS[:-1]
-    ]
-    cv = summary["coefficient_of_variation_percent"]
-    cells.append(f"<td>{'N/A' if cv is None else f'{cv:.1f} %'}</td>")
+def _statistics_cells(summary: Dict[str, Any], metrics: Sequence[str]) -> str:
+    cells = []
+    for key in metrics:
+        value = summary[key]
+        if key == "coefficient_of_variation_percent":
+            cells.append(f"<td>{'N/A' if value is None else f'{value:.1f} %'}</td>")
+        else:
+            cells.append(f"<td>{escape(_format_number(value))}</td>")
     return "".join(cells)
 
 
 def _run_comparison_table(
     ammeter_type: str,
     runs: Sequence[Dict[str, Any]],
+    metrics: Sequence[str],
 ) -> str:
     if len(runs) < 2:
         return ""
@@ -412,15 +455,14 @@ def _run_comparison_table(
             f"<tr><th scope=\"row\">{escape(_run_label(run))}{marker}</th>"
             f"<td>{summary['attempts']}</td><td>{summary['passed']}</td>"
             f"<td>{summary['failed']}</td><td>{summary['simulated']}</td>"
-            f"{_statistics_cells(summary)}</tr>"
+            f"{_statistics_cells(summary, metrics)}</tr>"
         )
     return (
         "<h3>Run comparison (A)</h3>"
         '<div class="table-wrap"><table><thead><tr><th>Run</th>'
         "<th>Attempts</th><th>Passed</th><th>Failed</th><th>Injected</th>"
-        "<th>Mean</th><th>Median</th><th>Std dev</th><th>Min</th><th>Max</th>"
-        "<th>CV</th>"
-        "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
+        + _metric_headers(metrics)
+        + "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
     )
 
 
@@ -564,6 +606,8 @@ def render_run_report(
     )
     selected_runs = other_runs[-(MAX_COMPARISON_RUNS - 1) :] + [run_result]
 
+    metrics = _report_metrics(run_result)
+    charts = _charts_enabled(run_result)
     ammeters = run_result.get("ammeters", {})
     summary_rows = []
     detail_sections = []
@@ -575,7 +619,10 @@ def render_run_report(
         if result is None:
             summary_rows.append(
                 f"<tr><th scope=\"row\">{escape(ammeter_type.title())}</th>"
-                "<td>Not run</td>" + "<td>0</td>" * 4 + "<td>N/A</td>" * 6 + "</tr>"
+                "<td>Not run</td>"
+                + "<td>0</td>" * 4
+                + "<td>N/A</td>" * len(metrics)
+                + "</tr>"
             )
             continue
 
@@ -591,7 +638,7 @@ def render_run_report(
             f"<td><span class=\"status {status.lower()}\">{status}</span></td>"
             f"<td>{summary['attempts']}</td><td>{summary['passed']}</td>"
             f"<td>{summary['failed']}</td><td>{summary['simulated']}</td>"
-            f"{_statistics_cells(summary)}</tr>"
+            f"{_statistics_cells(summary, metrics)}</tr>"
         )
 
         error = result.get("error")
@@ -614,9 +661,9 @@ def render_run_report(
             f'<p><span class="status {status.lower()}">{status}</span> '
             f"{escape(sampling_details)}</p>"
             f"{error_html}"
-            f"{_measurement_chart(ammeter_type, selected_runs)}"
+            f"{_measurement_chart(ammeter_type, selected_runs) if charts else ''}"
             f"{_failure_details(records)}"
-            f"{_run_comparison_table(ammeter_type, selected_runs)}"
+            f"{_run_comparison_table(ammeter_type, selected_runs, metrics)}"
             "</section>"
         )
 
@@ -631,11 +678,48 @@ def render_run_report(
     summary_table = (
         '<div class="table-wrap"><table><thead><tr><th>Device</th>'
         "<th>Status</th><th>Attempts</th><th>Passed</th><th>Failed</th>"
-        "<th>Injected</th><th>Mean (A)</th><th>Median (A)</th>"
-        "<th>Std dev (A)</th><th>Min (A)</th><th>Max (A)</th><th>CV</th>"
-        "</tr></thead><tbody>" + "".join(summary_rows) + "</tbody></table></div>"
+        "<th>Injected</th>"
+        + _metric_headers(metrics, "A")
+        + "</tr></thead><tbody>" + "".join(summary_rows) + "</tbody></table></div>"
+    )
+    cv_help = (
+        '<p class="muted"><b>CV</b> (coefficient of variation) is the standard '
+        "deviation as a percentage of the mean. It makes consistency comparable "
+        "between ammeters whose currents differ by orders of magnitude: the "
+        "lower, the more consistent. It describes spread, not accuracy.</p>"
+        if "coefficient_of_variation_percent" in metrics
+        else ""
     )
     overall = escape(str(run_result.get("status", "unknown")).lower())
+    graph_help = (
+        f"""
+          <section>
+            <h2>How to read the graphs</h2>
+            <ul>
+              <li><span class="legend-pass">Green circles</span> passed the
+                range check; <span class="legend-fail">red crosses</span>
+                failed for a real reason; <span class="legend-sim">amber
+                diamonds</span> failed because error simulation injected a
+                fault on purpose (device switched off, no reply, bad reply,
+                out-of-range value). The failure itself is real: the client
+                and error handling ran on it.</li>
+              <li>The dashed line is the mean of passed readings and the
+                shaded band is one standard deviation around it: a narrow band
+                means consistent readings.</li>
+              <li>The blue line is a moving average of the last
+                {TREND_WINDOW} passed readings (shorter for the first few
+                points). It smooths noise; it does not forecast.</li>
+              <li>With several runs selected, earlier runs appear as thin
+                colored lines and the comparison table lists every run.</li>
+            </ul>
+            <p class="note">Readings come from randomized emulators, not from
+              physical equipment, so they say nothing about physical
+              accuracy.</p>
+          </section>
+        """
+        if charts
+        else ""
+    )
     return _page(
         f"Ammeter run {run_id}",
         f"""
@@ -677,35 +761,9 @@ def render_run_report(
             <p class="muted">Statistics use passed readings only. Currents are
               in amperes (A). Each device has its own vertical scale.</p>
             {summary_table}
+            {cv_help}
           </section>
-          <section>
-            <h2>How to read the graphs</h2>
-            <ul>
-              <li><span class="legend-pass">Green circles</span> passed the
-                range check; <span class="legend-fail">red crosses</span>
-                failed for a real reason; <span class="legend-sim">amber
-                diamonds</span> failed because error simulation injected a
-                fault on purpose (device switched off, no reply, bad reply,
-                out-of-range value). The failure itself is real: the client
-                and error handling ran on it.</li>
-              <li>The dashed line is the mean of passed readings and the
-                shaded band is one standard deviation around it: a narrow band
-                means consistent readings.</li>
-              <li><b>CV</b> (coefficient of variation) is the standard
-                deviation as a percentage of the mean. It makes consistency
-                comparable between ammeters whose currents differ by orders of
-                magnitude: the lower, the more consistent. It describes
-                spread, not accuracy.</li>
-              <li>The blue line is a moving average of the last
-                {TREND_WINDOW} passed readings (shorter for the first few
-                points). It smooths noise; it does not forecast.</li>
-              <li>With several runs selected, earlier runs appear as thin
-                colored lines and the comparison table lists every run.</li>
-            </ul>
-            <p class="note">Readings come from randomized emulators, not from
-              physical equipment, so they say nothing about physical
-              accuracy.</p>
-          </section>
+          {graph_help}
           {''.join(detail_sections)}
           {_test_suite_section(run_result)}
         </main>

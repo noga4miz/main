@@ -12,7 +12,6 @@ Examples (from the Test_QA_expanded directory):
 edited copy, and renders the report from it.
 """
 import argparse
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from src.testing.faults import FAULT_KINDS

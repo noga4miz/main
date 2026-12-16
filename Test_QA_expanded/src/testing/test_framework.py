@@ -239,7 +239,6 @@ class AmmeterTestFramework:
                 "stopped_early": False,
             },
             "measurements": [],
-            "sample_times_seconds": [],
             "statistics": {
                 "passed": outcome_statistics([], 0),
                 "failed": outcome_statistics([], 0),
@@ -339,7 +338,9 @@ class AmmeterTestFramework:
 
         elapsed = time.monotonic() - started
         result["sampling"]["elapsed_seconds"] = elapsed
-        sample_times = result["sample_times_seconds"]
+        sample_times = [
+            reading["sample_time_seconds"] for reading in result["measurements"]
+        ]
         span = sample_times[-1] - sample_times[0] if len(sample_times) > 1 else 0
         if span > 0:
             result["sampling"]["actual_sampling_frequency_hz"] = (
@@ -435,4 +436,3 @@ class AmmeterTestFramework:
         if fault:
             reading["injected_fault"] = fault
         result["measurements"].append(reading)
-        result["sample_times_seconds"].append(sample_time)

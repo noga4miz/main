@@ -65,6 +65,8 @@ TEST_REQUIREMENTS = {
     "test_html_report_separates_real_and_injected_failures": "R15",
     "test_html_report_still_reads_legacy_simulated_failures": "R15",
     "test_html_report_works_without_plotly": "R10",
+    "test_report_tables_and_graphs_follow_the_configuration": "R15",
+    "test_configuration_rejects_unknown_statistics": "R15",
     "test_run_comparison_table_lists_each_run": "R8",
     "test_html_report_rejects_invalid_run_id": "EH",
     "test_moving_average_uses_only_passed_values": "BV",

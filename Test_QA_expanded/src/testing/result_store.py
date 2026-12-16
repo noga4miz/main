@@ -5,8 +5,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
 from uuid import UUID
 
+from ..utils.config import PROJECT_ROOT
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
 
 
 def _json_directory(output_directory: Union[str, Path]) -> Path:

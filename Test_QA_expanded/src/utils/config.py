@@ -14,7 +14,9 @@ REQUIRED_METRICS = {
     "minimum",
     "maximum",
 }
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "config.yaml"
+OPTIONAL_METRICS = {"coefficient_of_variation_percent"}
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "config.yaml"
 
 
 def _require_mapping(value: Any, name: str) -> Mapping[str, Any]:
@@ -188,6 +190,12 @@ def validate_config(config: Dict[str, Any]) -> None:
     ):
         raise ValueError(
             "analysis.statistical_metrics must include all required metrics"
+        )
+    unknown_metrics = set(metrics) - REQUIRED_METRICS - OPTIONAL_METRICS
+    if unknown_metrics:
+        raise ValueError(
+            "analysis.statistical_metrics has unknown metric(s): "
+            + ", ".join(sorted(unknown_metrics))
         )
 
     visualization = _require_mapping(

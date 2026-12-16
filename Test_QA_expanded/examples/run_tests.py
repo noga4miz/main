@@ -124,7 +124,7 @@ def _run(
                 print(f"  Error: {result['error']['message']}")
 
     run_result = {
-        "schema_version": 3,
+        "schema_version": 4,
         "run_id": run_id,
         "started_at": started_at,
         "finished_at": _utc_now(),
