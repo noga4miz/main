@@ -9,6 +9,9 @@ from ..utils.config import load_config
 from Ammeters.client import request_current_from_ammeter
 
 
+SIMULATED_FAILURE = "SimulatedMeasurementFailure"
+
+
 def calculate_statistics(measurements: List[float]) -> Dict[str, float]:
     if len(measurements) < 2:
         raise ValueError("At least two measurements are required for statistics")
@@ -186,7 +189,7 @@ class AmmeterTestFramework:
             for failure_number, measurement in enumerate(selected, start=1):
                 measurement["status"] = "failed"
                 measurement["error"] = {
-                    "type": "SimulatedMeasurementFailure",
+                    "type": SIMULATED_FAILURE,
                     "message": (
                         f"Simulated failure {failure_number} of "
                         f"{injected_failures} injected for this ammeter"
@@ -249,7 +252,9 @@ class AmmeterTestFramework:
                 "message": "At least two valid measurements are required",
             }
         elif any(
-            measurement["status"] == "failed" for measurement in measurements
+            measurement["status"] == "failed"
+            and (measurement["error"] or {}).get("type") != SIMULATED_FAILURE
+            for measurement in measurements
         ):
             result["status"] = "failed"
 

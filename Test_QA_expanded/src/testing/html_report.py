@@ -5,24 +5,27 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
 from uuid import UUID
 
-import plotly.graph_objects as go
-from plotly.offline import get_plotlyjs
+try:  # Plotly is optional: without it the report still has every table.
+    import plotly.graph_objects as go
+    from plotly.offline import get_plotlyjs
+except ImportError:  # pragma: no cover - exercised by patching `go`
+    go = None
+    get_plotlyjs = None
 
 from .result_store import PROJECT_ROOT, list_runs
+from .test_framework import SIMULATED_FAILURE
 
 
 AMMETER_ORDER = ("greenlee", "entes", "circutor")
-STATISTIC_LABELS = {
-    "mean": "Mean",
-    "median": "Median",
-    "standard_deviation": "Standard deviation",
-    "minimum": "Minimum",
-    "maximum": "Maximum",
-}
+STATISTIC_KEYS = ("mean", "median", "standard_deviation", "minimum", "maximum")
 MAX_COMPARISON_RUNS = 5
-PROJECTION_CYCLES = 10
 TREND_WINDOW = 5
-OUTCOME_COLORS = {"passed": "#22c55e", "failed": "#ef4444"}
+COLORS = {
+    "passed": "#22c55e",
+    "failed": "#ef4444",
+    "simulated": "#f59e0b",
+}
+EARLIER_RUN_COLORS = ("#60a5fa", "#c084fc", "#2dd4bf", "#f472b6")
 
 
 def _html_directory(output_directory: Union[str, Path]) -> Path:
@@ -77,13 +80,10 @@ def _error_simulation_description(run_result: Dict[str, Any]) -> str:
     if not simulation.get("enabled", False):
         return "Disabled"
     failure_count = simulation.get("failures_per_ammeter", 0)
-    if (
-        isinstance(failure_count, bool)
-        or not isinstance(failure_count, int)
-    ):
+    if isinstance(failure_count, bool) or not isinstance(failure_count, int):
         return "Enabled"
     return (
-        f"Enabled · target {failure_count} per ammeter; "
+        f"Enabled: target {failure_count} per ammeter; "
         f"{_outcome_counts(run_result)['simulated']} injected in this run"
     )
 
@@ -100,9 +100,7 @@ def _comparison_limit(run_result: Dict[str, Any]) -> int:
         or not isinstance(limit, int)
         or not 1 <= limit <= MAX_COMPARISON_RUNS
     ):
-        raise ValueError(
-            "history_runs_to_compare must be an integer in 1..5"
-        )
+        raise ValueError("history_runs_to_compare must be an integer in 1..5")
     return limit
 
 
@@ -118,6 +116,7 @@ def _measurement_records(result: Dict[str, Any]) -> List[Dict[str, Any]]:
             value = measurement.get("value")
             status = measurement.get("status")
             error = measurement.get("error")
+            seconds = measurement.get("sample_time_seconds")
             if (
                 isinstance(cycle, bool)
                 or not isinstance(cycle, int)
@@ -125,11 +124,12 @@ def _measurement_records(result: Dict[str, Any]) -> List[Dict[str, Any]]:
                 or status not in ("passed", "failed")
             ):
                 raise ValueError("Ammeter measurement has invalid status or cycle")
-        else:
+        else:  # archives written before per-reading outcomes existed
             cycle = index
             value = measurement
             status = "passed"
             error = None
+            seconds = None
 
         if value is not None and (
             isinstance(value, bool)
@@ -139,12 +139,21 @@ def _measurement_records(result: Dict[str, Any]) -> List[Dict[str, Any]]:
             raise ValueError("Ammeter measurement value must be finite or null")
         if status == "passed" and value is None:
             raise ValueError("A passed measurement must include a numeric value")
+        simulated = (
+            status == "failed"
+            and isinstance(error, dict)
+            and error.get("type") == SIMULATED_FAILURE
+        )
         records.append(
             {
                 "cycle": cycle,
                 "value": value,
                 "status": status,
+                "kind": "simulated"
+                if simulated
+                else ("passed" if status == "passed" else "failed"),
                 "error": error,
+                "seconds": seconds,
             }
         )
     return records
@@ -160,206 +169,200 @@ def _passed_numeric_records(
     ]
 
 
-def _moving_average_projection(
-    records: Sequence[Dict[str, Any]],
-) -> Optional[Dict[str, List[float]]]:
-    passed = _passed_numeric_records(records)
-    if not passed:
-        return None
+def _summary(records: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """Counts and statistics of one run's readings for one ammeter."""
+    values = [float(record["value"]) for record in _passed_numeric_records(records)]
+    summary: Dict[str, Any] = {
+        "attempts": len(records),
+        "passed": len(values),
+        "failed": sum(record["kind"] == "failed" for record in records),
+        "simulated": sum(record["kind"] == "simulated" for record in records),
+        **{key: None for key in STATISTIC_KEYS},
+    }
+    if values:
+        summary.update(
+            mean=statistics.mean(values),
+            median=statistics.median(values),
+            minimum=min(values),
+            maximum=max(values),
+        )
+    if len(values) >= 2:
+        summary["standard_deviation"] = statistics.stdev(values)
+    return summary
 
-    trend_x = []
-    trend_y = []
-    window = []
-    for record in passed:
+
+def _moving_average(records: Sequence[Dict[str, Any]]) -> Dict[str, List[float]]:
+    """Trailing average of passed readings; early points use shorter windows."""
+    xs: List[float] = []
+    ys: List[float] = []
+    window: List[float] = []
+    for record in _passed_numeric_records(records):
         window.append(float(record["value"]))
         if len(window) > TREND_WINDOW:
             window.pop(0)
-        trend_x.append(float(record["cycle"]))
-        trend_y.append(statistics.mean(window))
+        xs.append(float(record["cycle"]))
+        ys.append(statistics.mean(window))
+    return {"x": xs, "y": ys}
 
-    recent_values = [float(record["value"]) for record in passed[-TREND_WINDOW:]]
-    baseline = statistics.mean(recent_values)
-    projection_low = min(recent_values)
-    projection_high = max(recent_values)
-    last_cycle = max(float(record["cycle"]) for record in records)
-    projection_x = [
-        float(cycle)
-        for cycle in range(
-            int(last_cycle),
-            int(last_cycle) + PROJECTION_CYCLES + 1,
-        )
-    ]
-    projection_y = [baseline] * len(projection_x)
-    return {
-        "trend_x": trend_x,
-        "trend_y": trend_y,
-        "projection_x": projection_x,
-        "projection_y": projection_y,
-        "projection_low": [projection_low] * len(projection_x),
-        "projection_high": [projection_high] * len(projection_x),
-        "projection_sample_count": [float(len(recent_values))],
-    }
+
+def _run_label(run: Dict[str, Any]) -> str:
+    started_at = str(run.get("started_at", "Unknown date")).replace("T", " ")
+    started_at = started_at.split(".")[0].rstrip("Z")
+    return f"{started_at} | {_run_id(run)[:8]}"
+
+
+def _chart_unavailable() -> str:
+    return (
+        '<p class="empty">Charts are unavailable because Plotly is not '
+        "installed (<code>pip install plotly</code>). All numbers are in the "
+        "tables.</p>"
+    )
 
 
 def _measurement_chart(
     ammeter_type: str,
     runs: Sequence[Dict[str, Any]],
 ) -> str:
+    if go is None:
+        return _chart_unavailable()
+
     figure = go.Figure()
-    latest_records: List[Dict[str, Any]] = []
-    for run_index, run in enumerate(runs):
-        result = run.get("ammeters", {}).get(ammeter_type, {})
-        records = _measurement_records(result)
-        if run_index == len(runs) - 1:
-            latest_records = records
-        run_id = _run_id(run)
-        started_at = str(run.get("started_at", "Unknown date")).replace("T", " ")
-        run_label = escape(f"{started_at} | {run_id[:8]}")
-
-        passed_records = _passed_numeric_records(records)
-        if passed_records:
-            figure.add_trace(
-                go.Scatter(
-                    x=[record["cycle"] for record in passed_records],
-                    y=[record["value"] for record in passed_records],
-                    mode="lines",
-                    name=f"Reading sequence · {run_label}",
-                    legendgroup=f"{run_id}-readings",
-                    showlegend=False,
-                    connectgaps=False,
-                    line={"color": "#717780", "width": 1},
-                    hoverinfo="skip",
-                )
-            )
-
-        for outcome in ("passed", "failed"):
-            points = [
-                record
-                for record in records
-                if record["status"] == outcome and record["value"] is not None
-            ]
-            if not points:
-                continue
-            figure.add_trace(
-                go.Scatter(
-                    x=[record["cycle"] for record in points],
-                    y=[record["value"] for record in points],
-                    mode="markers",
-                    name=f"{outcome.title()} · {run_label}",
-                    legendgroup=f"{run_id}-{outcome}",
-                    marker={
-                        "color": OUTCOME_COLORS[outcome],
-                        "size": 8,
-                        "symbol": "circle" if outcome == "passed" else "x",
-                    },
-                    customdata=[
-                        [
-                            escape(outcome.title()),
-                            escape(
-                                str(
-                                    record["error"].get("message", "")
-                                    if isinstance(record.get("error"), dict)
-                                    else ""
-                                )
-                            ),
-                        ]
-                        for record in points
-                    ],
-                    hovertemplate=(
-                        "Cycle %{x}<br>Current %{y:.6f} A"
-                        "<br>Outcome: %{customdata[0]}"
-                        "<br>%{customdata[1]}"
-                        "<extra>%{fullData.name}</extra>"
-                    ),
-                )
-            )
-
-    if not figure.data:
-        return '<p class="empty">No numeric readings were collected for this ammeter.</p>'
-
-    projection = _moving_average_projection(latest_records)
-    if projection is not None:
+    latest_run = runs[-1]
+    for index, run in enumerate(runs[:-1]):
+        records = _passed_numeric_records(
+            _measurement_records(run.get("ammeters", {}).get(ammeter_type, {}))
+        )
+        if not records:
+            continue
+        color = EARLIER_RUN_COLORS[index % len(EARLIER_RUN_COLORS)]
         figure.add_trace(
             go.Scatter(
-                x=projection["projection_x"],
-                y=projection["projection_low"],
+                x=[record["cycle"] for record in records],
+                y=[record["value"] for record in records],
+                mode="lines+markers",
+                name=f"Earlier run {_run_label(run)}",
+                line={"color": color, "width": 1},
+                marker={"color": color, "size": 4},
+                opacity=0.65,
+                hovertemplate=(
+                    "Cycle %{x}<br>%{y:.6f} A<extra>%{fullData.name}</extra>"
+                ),
+            )
+        )
+
+    records = _measurement_records(latest_run.get("ammeters", {}).get(ammeter_type, {}))
+    passed = _passed_numeric_records(records)
+    if not any(record["value"] is not None for record in records):
+        return '<p class="empty">No numeric readings were collected for this ammeter.</p>'
+
+    if passed:
+        figure.add_trace(
+            go.Scatter(
+                x=[record["cycle"] for record in passed],
+                y=[record["value"] for record in passed],
                 mode="lines",
-                line={"width": 0},
+                line={"color": "#717780", "width": 1},
                 showlegend=False,
                 hoverinfo="skip",
             )
         )
+    summary = _summary(records)
+    if summary["standard_deviation"] is not None and records:
+        last_cycle = max(record["cycle"] for record in records)
+        band_x = [1, last_cycle]
+        low = summary["mean"] - summary["standard_deviation"]
+        high = summary["mean"] + summary["standard_deviation"]
         figure.add_trace(
             go.Scatter(
-                x=projection["projection_x"],
-                y=projection["projection_high"],
-                mode="lines",
-                line={"width": 0},
-                fill="tonexty",
-                fillcolor="rgba(251,191,36,0.12)",
-                name=f"Recent {TREND_WINDOW}-reading range",
+                x=band_x, y=[low, low], mode="lines", line={"width": 0},
+                showlegend=False, hoverinfo="skip",
+            )
+        )
+        figure.add_trace(
+            go.Scatter(
+                x=band_x, y=[high, high], mode="lines", line={"width": 0},
+                fill="tonexty", fillcolor="rgba(244,244,245,0.10)",
+                name="Mean ± 1 standard deviation (passed readings)",
                 hoverinfo="skip",
             )
         )
         figure.add_trace(
             go.Scatter(
-                x=projection["trend_x"],
-                y=projection["trend_y"],
-                mode="lines",
-                name=f"Moving average · last {TREND_WINDOW} passed",
-                line={"color": "#f4f4f5", "width": 2.5},
-                hovertemplate=(
-                    "Moving average<br>Cycle %{x}<br>"
-                    "Average: %{y:.6f} A<extra></extra>"
-                ),
+                x=band_x, y=[summary["mean"]] * 2, mode="lines",
+                line={"color": "#f4f4f5", "width": 1.5, "dash": "dash"},
+                name="Mean (passed readings)",
+                hovertemplate="Mean %{y:.6f} A<extra></extra>",
             )
         )
+    if len(passed) >= 2:
+        average = _moving_average(records)
         figure.add_trace(
             go.Scatter(
-                x=projection["projection_x"],
-                y=projection["projection_y"],
-                mode="lines+markers",
-                name=f"Baseline projection · next {PROJECTION_CYCLES}",
-                marker={"color": "#fbbf24", "size": 5},
-                line={"color": "#fbbf24", "width": 2.5, "dash": "dash"},
-                hovertemplate=(
-                    "Projection baseline<br>Cycle %{x}<br>"
-                    "Mean of last %{customdata:.0f} passed readings: "
-                    "%{y:.6f} A<extra></extra>"
-                ),
-                customdata=[
-                    projection["projection_sample_count"][0]
-                ] * len(projection["projection_x"]),
+                x=average["x"], y=average["y"], mode="lines",
+                line={"color": "#38bdf8", "width": 2.5},
+                name=f"Moving average of last {TREND_WINDOW} passed readings",
+                hovertemplate="Cycle %{x}<br>Average %{y:.6f} A<extra></extra>",
             )
         )
-        figure.add_vrect(
-            x0=projection["projection_x"][0],
-            x1=projection["projection_x"][-1],
-            fillcolor="rgba(251,191,36,0.04)",
-            line={"color": "#fbbf24", "width": 1, "dash": "dot"},
-            layer="below",
-            annotation_text="Projection zone",
-            annotation_position="top left",
-            annotation_font_color="#fbbf24",
+
+    labels = {
+        "passed": "Passed",
+        "failed": "Failed (real)",
+        "simulated": "Failed (simulated)",
+    }
+    symbols = {"passed": "circle", "failed": "x", "simulated": "diamond-x"}
+    for kind in ("passed", "failed", "simulated"):
+        points = [
+            record
+            for record in records
+            if record["kind"] == kind and record["value"] is not None
+        ]
+        if not points:
+            continue
+        figure.add_trace(
+            go.Scatter(
+                x=[record["cycle"] for record in points],
+                y=[record["value"] for record in points],
+                mode="markers",
+                name=f"{labels[kind]} ({len(points)})",
+                marker={"color": COLORS[kind], "size": 8, "symbol": symbols[kind]},
+                customdata=[
+                    [
+                        "n/a"
+                        if record["seconds"] is None
+                        else f"{record['seconds']:.3f} s",
+                        escape(
+                            str(record["error"].get("message", ""))
+                            if isinstance(record["error"], dict)
+                            else ""
+                        ),
+                    ]
+                    for record in points
+                ],
+                hovertemplate=(
+                    "Cycle %{x} at %{customdata[0]}<br>%{y:.6f} A"
+                    f"<br>{labels[kind]}"
+                    "<br>%{customdata[1]}<extra></extra>"
+                ),
+            )
         )
 
     figure.update_layout(
-        title=f"{ammeter_type.title()} · passed and failed readings",
+        title=f"{ammeter_type.title()}: latest run {_run_label(latest_run)}",
         template="plotly_dark",
         paper_bgcolor="#141619",
         plot_bgcolor="#141619",
         font={"color": "#f4f4f5"},
         height=430,
         hovermode="closest",
-        xaxis_title="Measurement cycle",
+        xaxis_title="Measurement cycle (1 = first attempt)",
         yaxis_title="Current (A)",
         xaxis={"gridcolor": "#35383d", "zerolinecolor": "#565a61"},
         yaxis={"gridcolor": "#35383d", "zerolinecolor": "#565a61"},
-        legend_title_text="Outcome / run",
         legend={
             "orientation": "h",
             "yanchor": "top",
-            "y": -0.28,
+            "y": -0.25,
             "xanchor": "left",
             "x": 0,
         },
@@ -370,70 +373,50 @@ def _measurement_chart(
         include_plotlyjs=False,
         config={"responsive": True, "displaylogo": False},
     )
-    return (
-        '<figure class="chart-figure">'
-        f"{figure_html}"
-        "<figcaption><span class=\"legend-pass\">Green circles: passed.</span> "
-        "<span class=\"legend-fail\">Red crosses: failed.</span> A thin gray "
-        "line connects passing readings only. Failed points stay visible but "
-        "are excluded from the connector, moving average, and projection. The white "
-        f"line is a {TREND_WINDOW}-reading moving average of passing values. "
-        "The amber dashed baseline projects the average of the latest passing "
-        f"values through the next {PROJECTION_CYCLES} cycles; the shaded area "
-        "shows the range of those recent values. This is a visual reference, "
-        "not a reliable prediction: emulator readings are randomized."
-        "</figcaption></figure>"
+    return f'<figure class="chart-figure">{figure_html}</figure>'
+
+
+def _statistics_cells(summary: Dict[str, Any]) -> str:
+    return "".join(
+        f"<td>{escape(_format_number(summary[key]))}</td>" for key in STATISTIC_KEYS
     )
 
 
-def _statistics_table(
-    result: Dict[str, Any],
-    records: Sequence[Dict[str, Any]],
+def _run_comparison_table(
+    ammeter_type: str,
+    runs: Sequence[Dict[str, Any]],
 ) -> str:
-    statistics = result.get("statistics")
-    if not isinstance(statistics, dict):
-        statistics = {}
-
-    sections = []
-    for outcome in ("passed", "failed"):
-        outcome_records = [
-            record for record in records if record["status"] == outcome
-        ]
-        outcome_statistics = statistics.get(outcome)
-        if not isinstance(outcome_statistics, dict):
-            outcome_statistics = (
-                statistics if outcome == "passed" else {}
-            )
-        rows = []
-        for key, label in STATISTIC_LABELS.items():
-            value = _format_number(outcome_statistics.get(key))
-            formatted = "N/A" if value == "N/A" else f"{value} A"
-            rows.append(
-                f"<tr><th scope=\"row\">{escape(label)}</th>"
-                f"<td>{escape(formatted)}</td></tr>"
-            )
-        numeric_count = sum(
-            record["value"] is not None for record in outcome_records
+    if len(runs) < 2:
+        return ""
+    rows = []
+    for run in reversed(runs):
+        result = run.get("ammeters", {}).get(ammeter_type)
+        if result is None:
+            continue
+        summary = _summary(_measurement_records(result))
+        marker = " (latest)" if run is runs[-1] else ""
+        rows.append(
+            f"<tr><th scope=\"row\">{escape(_run_label(run))}{marker}</th>"
+            f"<td>{summary['attempts']}</td><td>{summary['passed']}</td>"
+            f"<td>{summary['failed']}</td><td>{summary['simulated']}</td>"
+            f"{_statistics_cells(summary)}</tr>"
         )
-        sections.append(
-            '<div class="outcome-statistics">'
-            f"<h3>{outcome.title()} readings "
-            f"<span>{len(outcome_records)}</span></h3>"
-            f"<p>{numeric_count} numeric value(s) available for statistics</p>"
-            '<div class="table-wrap"><table><tbody>'
-            + "".join(rows)
-            + "</tbody></table></div></div>"
-        )
-    return '<div class="statistics-grid">' + "".join(sections) + "</div>"
+    return (
+        "<h3>Run comparison (A)</h3>"
+        '<div class="table-wrap"><table><thead><tr><th>Run</th>'
+        "<th>Attempts</th><th>Passed</th><th>Failed</th><th>Simulated</th>"
+        "<th>Mean</th><th>Median</th><th>Std dev</th><th>Min</th><th>Max</th>"
+        "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
+    )
 
 
 def _failure_details(records: Sequence[Dict[str, Any]]) -> str:
     failures = [record for record in records if record["status"] == "failed"]
     if not failures:
         return ""
+    labels = {"failed": "Real failure", "simulated": "Simulated"}
     rows = []
     for record in failures:
-        value = _format_number(record["value"])
         error = record.get("error")
         reason = (
             str(error.get("message", "Measurement failed"))
@@ -441,13 +424,15 @@ def _failure_details(records: Sequence[Dict[str, Any]]) -> str:
             else "Measurement failed"
         )
         rows.append(
-            f"<tr><td>{record['cycle']}</td><td>{escape(value)}</td>"
+            f"<tr><td>{record['cycle']}</td>"
+            f"<td>{escape(labels[record['kind']])}</td>"
+            f"<td>{escape(_format_number(record['value']))}</td>"
             f"<td>{escape(reason)}</td></tr>"
         )
     return (
         f"<details><summary>Failure details ({len(failures)})</summary>"
         '<div class="table-wrap"><table><thead><tr><th>Cycle</th>'
-        "<th>Value (A)</th><th>Reason</th></tr></thead><tbody>"
+        "<th>Type</th><th>Value (A)</th><th>Reason</th></tr></thead><tbody>"
         + "".join(rows)
         + "</tbody></table></div></details>"
     )
@@ -457,13 +442,7 @@ def _outcome_counts(run_result: Dict[str, Any]) -> Dict[str, int]:
     counts = {"passed": 0, "failed": 0, "simulated": 0}
     for result in run_result.get("ammeters", {}).values():
         for record in _measurement_records(result):
-            counts[record["status"]] += 1
-            error = record.get("error")
-            if (
-                isinstance(error, dict)
-                and error.get("type") == "SimulatedMeasurementFailure"
-            ):
-                counts["simulated"] += 1
+            counts[record["kind"]] += 1
     return counts
 
 
@@ -472,24 +451,17 @@ def render_run_report(
     comparison_runs: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> str:
     run_id = _run_id(run_result)
-    comparison_by_id = {
-        _run_id(run): run for run in comparison_runs or []
-    }
-    comparison_by_id[run_id] = run_result
+    comparison_by_id = {_run_id(run): run for run in comparison_runs or []}
+    comparison_by_id.pop(run_id, None)
     other_runs = sorted(
-        (
-            run
-            for other_id, run in comparison_by_id.items()
-            if other_id != run_id
-        ),
-        key=lambda run: str(run.get("started_at", "")),
+        comparison_by_id.values(), key=lambda run: str(run.get("started_at", ""))
     )
     selected_runs = other_runs[-(MAX_COMPARISON_RUNS - 1) :] + [run_result]
 
     ammeters = run_result.get("ammeters", {})
     summary_rows = []
     detail_sections = []
-    outcome_counts = _outcome_counts(run_result)
+    counts = _outcome_counts(run_result)
     device_counts = {"passed": 0, "failed": 0}
 
     for ammeter_type in AMMETER_ORDER:
@@ -497,8 +469,7 @@ def render_run_report(
         if result is None:
             summary_rows.append(
                 f"<tr><th scope=\"row\">{escape(ammeter_type.title())}</th>"
-                "<td>Not run</td><td>0</td><td>0</td><td>0</td>"
-                "<td>N/A</td><td>N/A</td></tr>"
+                "<td>Not run</td>" + "<td>0</td>" * 4 + "<td>N/A</td>" * 5 + "</tr>"
             )
             continue
 
@@ -508,35 +479,13 @@ def render_run_report(
             device_counts[raw_status] += 1
         sampling = result.get("sampling", {})
         records = _measurement_records(result)
-        passed_count = sum(
-            record["status"] == "passed" for record in records
-        )
-        failed_count = sum(
-            record["status"] == "failed" for record in records
-        )
-        statistics = result.get("statistics")
-        passed_statistics = (
-            statistics.get("passed")
-            if isinstance(statistics, dict)
-            and isinstance(statistics.get("passed"), dict)
-            else statistics
-        )
-        mean = (
-            _format_number(passed_statistics.get("mean"))
-            if isinstance(passed_statistics, dict)
-            else "N/A"
-        )
-        deviation = (
-            _format_number(passed_statistics.get("standard_deviation"))
-            if isinstance(passed_statistics, dict)
-            else "N/A"
-        )
+        summary = _summary(records)
         summary_rows.append(
             f"<tr><th scope=\"row\">{escape(ammeter_type.title())}</th>"
             f"<td><span class=\"status {status.lower()}\">{status}</span></td>"
-            f"<td>{sampling.get('attempted_count', len(records))}</td>"
-            f"<td>{passed_count}</td><td>{failed_count}</td>"
-            f"<td>{mean} A</td><td>{deviation} A</td></tr>"
+            f"<td>{summary['attempts']}</td><td>{summary['passed']}</td>"
+            f"<td>{summary['failed']}</td><td>{summary['simulated']}</td>"
+            f"{_statistics_cells(summary)}</tr>"
         )
 
         error = result.get("error")
@@ -545,33 +494,23 @@ def render_run_report(
             message = escape(str(error.get("message", "Unknown error")))
             error_html = f'<p class="error"><strong>Problem:</strong> {message}</p>'
         sampling_details = (
-            f"{sampling.get('attempted_count', len(records))} attempts; "
-            f"{sampling.get('collected_count', 0)} numeric readings; "
-            f"{passed_count} passed; {failed_count} failed; "
+            f"{summary['attempts']} attempts in "
             f"{_format_number(sampling.get('elapsed_seconds'))} seconds"
         )
-        simulated_count = sum(
-            isinstance(record.get("error"), dict)
-            and record["error"].get("type") == "SimulatedMeasurementFailure"
-            for record in records
-        )
-        if simulated_count:
-            sampling_details += f"; {simulated_count} simulated failures"
         actual_frequency = sampling.get("actual_sampling_frequency_hz")
-        if sampling.get("mode") == "duration" and actual_frequency is not None:
+        if actual_frequency is not None:
             sampling_details += (
                 f"; measured rate {_format_number(actual_frequency)} readings/second"
             )
         detail_sections.append(
             f'<section class="device" id="{escape(ammeter_type)}">'
             f"<h2>{escape(ammeter_type.title())}</h2>"
-            f'<p><strong>Status:</strong> <span class="status {status.lower()}">'
-            f"{status}</span></p>"
-            f"<p>{escape(sampling_details)}</p>"
+            f'<p><span class="status {status.lower()}">{status}</span> '
+            f"{escape(sampling_details)}</p>"
             f"{error_html}"
             f"{_measurement_chart(ammeter_type, selected_runs)}"
             f"{_failure_details(records)}"
-            f"{_statistics_table(result, records)}"
+            f"{_run_comparison_table(ammeter_type, selected_runs)}"
             "</section>"
         )
 
@@ -583,93 +522,73 @@ def render_run_report(
             f"{escape(str(error.get('message', 'Unknown error')))}</p>"
         )
 
-    passed_readings = outcome_counts["passed"]
-    failed_readings = outcome_counts["failed"]
     summary_table = (
         '<div class="table-wrap"><table><thead><tr><th>Device</th>'
         "<th>Status</th><th>Attempts</th><th>Passed</th><th>Failed</th>"
-        "<th>Passed mean</th><th>Passed standard deviation</th>"
-        + "</tr></thead><tbody>"
-        + "".join(summary_rows)
-        + "</tbody></table></div>"
+        "<th>Simulated</th><th>Mean (A)</th><th>Median (A)</th>"
+        "<th>Std dev (A)</th><th>Min (A)</th><th>Max (A)</th>"
+        "</tr></thead><tbody>" + "".join(summary_rows) + "</tbody></table></div>"
     )
+    overall = escape(str(run_result.get("status", "unknown")).lower())
     return _page(
         f"Ammeter run {run_id}",
         f"""
         <header>
           <p class="eyebrow">Ammeter measurement report</p>
           <h1>Latest run</h1>
-          <p><strong>Overall status:</strong>
-            <span class="status {escape(str(run_result.get('status', 'unknown')).lower())}">
-              {escape(str(run_result.get('status', 'unknown')).title())}
-            </span>
-          </p>
+          <p><span class="status {overall}">{overall.title()}</span>
+            <span class="muted">A device fails only on real problems:
+            invalid replies, out-of-range values, connection errors.
+            Simulated failures never fail a device.</span></p>
           <div class="headline-counts">
-            <article><span>Passed readings</span>
-              <strong class="pass-number">{passed_readings}</strong></article>
-            <article><span>Failed readings</span>
-              <strong class="fail-number">{failed_readings}</strong></article>
+            <article><span>Readings passed</span>
+              <strong class="pass-number">{counts['passed']}</strong></article>
+            <article><span>Real failures</span>
+              <strong class="fail-number">{counts['failed']}</strong></article>
+            <article><span>Simulated failures</span>
+              <strong class="sim-number">{counts['simulated']}</strong></article>
             <article><span>Devices passed</span>
               <strong class="pass-number">{device_counts['passed']}</strong></article>
             <article><span>Devices failed</span>
               <strong class="fail-number">{device_counts['failed']}</strong></article>
           </div>
-          <p><strong>Run ID:</strong> <code>{escape(run_id)}</code></p>
-          <p><strong>Started (UTC):</strong>
-            {escape(str(run_result.get('started_at', 'N/A')))}
-          </p>
+          <p><strong>Run ID:</strong> <code>{escape(run_id)}</code>
+            &middot; <strong>Started (UTC):</strong>
+            {escape(str(run_result.get('started_at', 'N/A')))}</p>
           <p><strong>Sampling plan:</strong>
             {escape(_sampling_description(run_result))}
-          </p>
-          <p class="simulation-note"><strong>Error simulation:</strong>
+            &middot; <strong>Error simulation:</strong>
             {escape(_error_simulation_description(run_result))}
-          </p>
-          <p><strong>Runs shown in each graph:</strong> {len(selected_runs)}
-            (latest run plus selected history)</p>
+            &middot; <strong>Runs in graphs:</strong> {len(selected_runs)}</p>
           {overall_error}
         </header>
         <main>
           <section>
-            <h2>Device results</h2>
+            <h2>Results per device</h2>
+            <p class="muted">Statistics use passed readings only. Currents are
+              in amperes (A). Each device has its own vertical scale.</p>
             {summary_table}
           </section>
           <section>
             <h2>How to read the graphs</h2>
-            <p>Each graph is for one ammeter. Green circles passed the configured
-              range check; red crosses failed. The legend identifies the run
-              date and ID. You can compare 1 to 5 recent runs.</p>
-            <p>The thin gray line connects measurements in cycle order. The
-              white line smooths the last 5 passing readings (moving average).
-              The amber dashed line is a baseline: the average of up to the
-              last 5 passing readings, extended 10 cycles. Its shaded area is
-              the range of those readings. This explains the calculation; it
-              is not a reliable prediction because emulator readings are
-              randomized.</p>
-            <p class="note">These are randomized emulator readings, not
-              measurements from physical equipment. A change in the line does
-              not demonstrate physical measurement accuracy. When error
-              simulation is enabled, some in-range readings are deliberately
-              marked failed to demonstrate the failure-reporting workflow.</p>
-          </section>
-          <section>
-            <h2>What do these numbers mean?</h2>
-            <dl class="glossary">
-              <dt>Passed / failed</dt>
-              <dd>Each attempt is checked against the configured range. The
-                runner continues through the sampling plan after a failure.</dd>
-              <dt>Simulated failures</dt>
-              <dd>The configured number is injected per ammeter when enough
-                readings pass. Hover on a red cross to see its number within
-                that injected set.</dd>
-              <dt>Mean</dt><dd>The average for numeric readings in that outcome group.</dd>
-              <dt>Median</dt><dd>The middle value after sorting that outcome group.</dd>
-              <dt>Standard deviation</dt>
-              <dd>How spread out numeric readings are. It is unavailable when
-                there are fewer than two values; lower does not prove greater
-                accuracy.</dd>
-              <dt>Minimum / Maximum</dt>
-              <dd>The smallest and largest numeric readings in that outcome group.</dd>
-            </dl>
+            <ul>
+              <li><span class="legend-pass">Green circles</span> passed the
+                range check; <span class="legend-fail">red crosses</span>
+                failed for a real reason; <span class="legend-sim">amber
+                diamonds</span> were valid readings deliberately marked
+                failed by error simulation.</li>
+              <li>The dashed line is the mean of passed readings and the
+                shaded band is one standard deviation around it: a narrow band
+                means consistent readings.</li>
+              <li>The blue line is a moving average of the last
+                {TREND_WINDOW} passed readings (shorter for the first few
+                points). It smooths noise; it does not forecast.</li>
+              <li>With several runs selected, earlier runs appear as thin
+                colored lines and the comparison table lists every run.</li>
+            </ul>
+            <p class="note">Readings come from randomized emulators, not from
+              physical equipment, so they say nothing about physical
+              accuracy.</p>
           </section>
           {''.join(detail_sections)}
         </main>
@@ -678,7 +597,7 @@ def render_run_report(
 
 
 def _page(title: str, body: str) -> str:
-    plotly_library = get_plotlyjs()
+    plotly_library = get_plotlyjs() if go is not None else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -697,11 +616,14 @@ def _page(title: str, body: str) -> str:
     h1 {{ font-size: clamp(2rem, 5vw, 3rem); margin: 8px 0 18px; }}
     h2 {{ font-size: 1.4rem; }}
     .eyebrow {{ color: #a1a1aa; font-size: .82rem; letter-spacing: .12em; text-transform: uppercase; }}
-    .headline-counts {{ display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)); gap: 12px; margin: 18px 0; }}
+    .headline-counts {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }}
     .headline-counts article {{ display: grid; gap: 4px; padding: 14px 16px; border: 1px solid #30343a; border-radius: 12px; background: #171a1e; }}
     .headline-counts span {{ color: #a1a1aa; font-size: .86rem; }}
     .headline-counts strong {{ font-size: 1.8rem; }}
     .pass-number {{ color: #4ade80; }}
+    .sim-number {{ color: #fbbf24; }}
+    .legend-sim {{ color: #fbbf24; font-weight: 700; }}
+    .muted {{ color: #a1a1aa; font-size: .92rem; }}
     .fail-number {{ color: #f87171; }}
     .table-wrap {{ width: 100%; max-width: 100%; overflow-x: auto; }}
     table {{ width: 100%; border-collapse: collapse; }}
@@ -739,7 +661,7 @@ def _page(title: str, body: str) -> str:
       .glossary dd {{ margin-bottom: 8px; }}
     }}
   </style>
-  <script type="text/javascript">{plotly_library}</script>
+  {('<script type="text/javascript">' + plotly_library + '</script>') if plotly_library else ''}
 </head>
 <body>
 {body}

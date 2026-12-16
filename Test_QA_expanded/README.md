@@ -14,11 +14,12 @@ measurement accuracy.
 - Python 3.8 or newer is the intended target. The suite was run on Python
   3.14 only; 3.8 was not available to run, so it is untested. The code avoids
   syntax newer than 3.8.
-- PyYAML and Plotly (installed from `requirements.txt`)
+- PyYAML (required) and Plotly (graphs only; installed from `requirements.txt`)
 
 The automation and its tests otherwise use Python's standard library. Pytest,
 Allure, a database, and external charting services are not required. Plotly is
-embedded in the generated report, so its interactive charts work offline.
+embedded in the generated report, so its interactive charts work offline;
+without Plotly the report still contains all tables.
 
 ## Setup
 
@@ -143,31 +144,35 @@ outcomes.
 
 The run report shows:
 
-- Passed/failed measurement totals and passed/failed device totals at the top.
-- Exactly three interactive graphs: one per ammeter, with passed points in
-  green and failed points in red.
-- A thin gray line connecting passing readings in cycle order only. Failed
-  points remain visible in red but are excluded from this line and both trend
-  calculations.
-- A white five-passing-reading moving average, plus an amber baseline
-  projection: the mean of up to the latest five passed readings extended over
-  the next 10 cycles. The shaded band shows that recent range. These are
-  descriptive/illustrative, not a reliable prediction of random emulator data.
-- Run dates and IDs in the legend; hover to inspect individual cycle values.
-- Each simulated-failure tooltip identifies its ordinal (for example,
-  “failure 2 of 3”) and the report shows the actual injected total.
-- Separate statistics for passed and failed numeric readings, plus failure
-  details for attempts without a valid numeric point.
+- Headline counts: readings passed, **real** failures, **simulated** failures,
+  and devices passed/failed. A device fails only on real problems (invalid
+  reply, out-of-range value, connection error); simulated failures are shown
+  but never fail a device or the run's exit code.
+- One table with a row per ammeter: status, attempts, passed, failed,
+  simulated, and mean, median, standard deviation, minimum and maximum in
+  amperes (passed readings only).
+- Exactly three interactive graphs, one per ammeter. Passed readings are green
+  circles, real failures red crosses and simulated failures amber diamonds.
+  A dashed line marks the mean of passed readings, a shaded band one standard
+  deviation around it (a narrow band means consistent readings), and a blue
+  line the moving average of the last five passed readings. Hover shows cycle,
+  time since the start, current in A, outcome and reason. There is no
+  forecast line: the data are random, so a projection would mislead.
+- A failure-details list per ammeter and, when several runs are selected, a
+  run-comparison table (attempts, passed, failed, simulated and the five
+  statistics for each run).
 - Errors and the latest run's sampling plan.
 
 Set `analysis.visualization.history_runs_to_compare` in
 [`config/config.yaml`](config/config.yaml) to choose how many recent runs to
-overlay: `1` shows only the latest run by default, and values up to `5` add
-older runs. Passed/failed colors stay consistent across runs; the legend labels
-each run by date and ID. The setting is capped at five runs.
-Each graph uses its own vertical scale because the ammeters produce different
-current ranges. Since emulator values are randomized, the lines can fluctuate
-and should not be read as a physical-accuracy trend.
+include: `1` shows only the latest run, and values up to `5` add earlier runs
+as thin colored lines in each graph plus rows in the comparison table. Each
+graph uses its own vertical scale because the ammeters produce different
+current ranges. Values are randomized emulator output and say nothing about
+physical accuracy.
+
+Plotly is optional for the report. If it is not installed, the report is
+generated with every table and a notice in place of the graphs.
 
 The JSON archive can also be accessed from Python using `save_run`, `load_run`,
 `list_runs`, and `load_runs` in `src.testing.result_store`.

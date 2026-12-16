@@ -17,7 +17,7 @@ import main as ammeter_main
 from main import start_emulators
 from examples import run_tests
 from src.testing.html_report import (
-    _moving_average_projection,
+    _moving_average,
     _passed_numeric_records,
     generate_report,
     render_run_report,
@@ -336,7 +336,8 @@ class MeasurementTests(unittest.TestCase):
             side_effect=lambda population, count: list(population[:count]),
         ):
             result = framework.run_test("greenlee")
-        self.assertEqual(result["status"], "failed")
+        # Simulated failures are reported but do not fail the device.
+        self.assertEqual(result["status"], "passed")
         self.assertEqual(result["statistics"]["passed"]["count"], 2)
         self.assertEqual(result["statistics"]["failed"]["count"], 2)
         self.assertEqual(
@@ -562,67 +563,96 @@ class ResultAndReportTests(unittest.TestCase):
         run = _run_result(config)
         report = render_run_report(run)
         self.assertEqual(report.count('class="plotly-graph-div"'), 3)
-        self.assertIn("What do these numbers mean?", report)
+        self.assertIn("How to read the graphs", report)
         self.assertIn("Measurement cycle", report)
-        self.assertIn("Mean", report)
-        self.assertNotIn("actual rate", report)
-        self.assertIn("thin gray line connects passing readings only", report)
-        self.assertIn(
-            "Failed points stay visible but are excluded from the connector",
-            report,
-        )
-        self.assertIn("white line smooths the last 5 passing readings", report)
-        self.assertIn("extended 10 cycles", report)
-        self.assertIn("Reading sequence", report)
-        self.assertIn("Passed readings", report)
-        self.assertIn("Failed readings", report)
+        self.assertIn("Current (A)", report)
+        self.assertIn("1 standard deviation (passed readings)", report)
+        self.assertIn("Moving average of last 5 passed readings", report)
+        self.assertNotIn("Baseline projection", report)
+        for heading in ("Attempts", "Passed", "Failed", "Simulated", "Std dev"):
+            self.assertIn(f"<th>{heading}", report)
+        self.assertIn("Readings passed", report)
+        self.assertIn("Real failures", report)
+        self.assertIn("Simulated failures", report)
 
         run["ammeters"]["greenlee"]["sampling"]["mode"] = "duration"
-        duration_report = render_run_report(run)
-        self.assertIn("measured rate 2.000000 readings/second", duration_report)
+        self.assertIn(
+            "measured rate 2.000000 readings/second", render_run_report(run)
+        )
 
-    def test_html_report_colors_failed_points_and_summarizes_counts(self):
+    def test_html_report_separates_real_and_simulated_failures(self):
         config = _count_mode_config()
         run = _run_result(config)
         greenlee = run["ammeters"]["greenlee"]
-        failed_reading = greenlee["measurements"][1]
-        failed_reading["status"] = "failed"
-        failed_reading["error"] = {
-            "type": "SimulatedMeasurementFailure",
-            "message": "Simulated failure 1 of 1 injected for this ammeter",
-            "failure_number": 1,
-            "failure_count": 1,
-        }
+        greenlee["measurements"][1].update(
+            status="failed",
+            error={
+                "type": "SimulatedMeasurementFailure",
+                "message": "Simulated failure 1 of 1 injected for this ammeter",
+            },
+        )
+        greenlee["measurements"][2].update(
+            status="failed",
+            value=1000.0,
+            error={"type": "ValueError", "message": "device unavailable"},
+        )
+        greenlee["status"] = "failed"
+        run["status"] = "failed"
         run["configuration"]["testing"]["error_simulation"].update(
             {"enabled": True, "failures_per_ammeter": 1}
         )
-        greenlee["status"] = "failed"
-        greenlee["statistics"]["passed"]["count"] = 2
-        greenlee["statistics"]["failed"] = {
-            "count": 1,
-            "numeric_count": 1,
-            "mean": 0.3,
-            "median": 0.3,
-            "standard_deviation": None,
-            "minimum": 0.3,
-            "maximum": 0.3,
-        }
-        run["status"] = "failed"
 
         report = render_run_report(run)
-        self.assertIn("Passed readings</span>", report)
-        self.assertIn("Failed readings</span>", report)
-        self.assertIn("Red crosses: failed.", report)
+        self.assertRegex(
+            report,
+            r"Readings passed</span>\s*<strong class=\"pass-number\">7</strong>",
+        )
+        self.assertRegex(
+            report,
+            r"Real failures</span>\s*<strong class=\"fail-number\">1</strong>",
+        )
+        self.assertRegex(
+            report,
+            r"Simulated failures</span>\s*<strong class=\"sim-number\">1</strong>",
+        )
         self.assertIn("Simulated failure 1 of 1 injected", report)
+        self.assertIn("device unavailable", report)
         self.assertIn("target 1 per ammeter; 1 injected in this run", report)
-        self.assertIn("#22c55e", report)
-        self.assertIn("#ef4444", report)
+        for color in ("#22c55e", "#ef4444", "#f59e0b"):
+            self.assertIn(color, report)
+
+    def test_html_report_works_without_plotly(self):
+        report_module = __import__(
+            "src.testing.html_report", fromlist=["go"]
+        )
+        run = _run_result(_count_mode_config())
+        with patch.object(report_module, "go", None):
+            report = render_run_report(run)
+        self.assertNotIn('class="plotly-graph-div"', report)
+        self.assertIn("Plotly is not installed", report)
+        self.assertIn("Results per device", report)
+        self.assertIn("0.300000", report)
+
+    def test_run_comparison_table_lists_each_run(self):
+        config = _count_mode_config()
+        first = _run_result(config)
+        first["started_at"] = "2026-01-01T00:00:00Z"
+        second = _run_result(config)
+        second["started_at"] = "2026-01-02T00:00:00Z"
+        second["ammeters"]["greenlee"]["measurements"][0]["value"] = 0.9
+        report = render_run_report(second, [first, second])
+        self.assertEqual(report.count("<h3>Run comparison (A)</h3>"), 3)
+        self.assertIn("2026-01-01 00:00:00 | " + first["run_id"][:8], report)
+        self.assertIn("(latest)", report)
+        self.assertIn("Earlier run 2026-01-01 00:00:00", report)
+        single = render_run_report(second)
+        self.assertNotIn("Run comparison", single)
 
     def test_html_report_rejects_invalid_run_id(self):
         with self.assertRaisesRegex(ValueError, "valid run ID"):
             render_run_report({"run_id": "../history"})
 
-    def test_moving_average_and_projection_use_recent_passed_values(self):
+    def test_moving_average_uses_only_passed_values(self):
         records = [
             {"cycle": 1, "value": 10.0, "status": "passed"},
             {"cycle": 2, "value": 20.0, "status": "passed"},
@@ -630,23 +660,17 @@ class ResultAndReportTests(unittest.TestCase):
             {"cycle": 4, "value": 40.0, "status": "passed"},
             {"cycle": 5, "value": 50.0, "status": "passed"},
             {"cycle": 6, "value": 60.0, "status": "passed"},
+            {"cycle": 7, "value": 70.0, "status": "passed"},
         ]
         self.assertEqual(
             [record["cycle"] for record in _passed_numeric_records(records)],
-            [1, 2, 4, 5, 6],
+            [1, 2, 4, 5, 6, 7],
         )
-        projection = _moving_average_projection(records)
-        self.assertIsNotNone(projection)
-        self.assertEqual(projection["trend_x"], [1.0, 2.0, 4.0, 5.0, 6.0])
+        average = _moving_average(records)
+        self.assertEqual(average["x"], [1.0, 2.0, 4.0, 5.0, 6.0, 7.0])
         self.assertEqual(
-            projection["trend_y"],
-            [10.0, 15.0, 70 / 3, 30.0, 36.0],
+            average["y"], [10.0, 15.0, 70 / 3, 30.0, 36.0, 48.0]
         )
-        self.assertEqual(projection["projection_x"][0], 6.0)
-        self.assertEqual(projection["projection_x"][-1], 16.0)
-        self.assertEqual(projection["projection_y"], [36.0] * 11)
-        self.assertEqual(projection["projection_low"], [10.0] * 11)
-        self.assertEqual(projection["projection_high"], [60.0] * 11)
 
     def test_report_overlays_run_measurements_with_dates(self):
         config = _count_mode_config()
@@ -666,8 +690,8 @@ class ResultAndReportTests(unittest.TestCase):
 
         report = render_run_report(second_run, [first_run, second_run])
         self.assertEqual(report.count('class="plotly-graph-div"'), 3)
-        self.assertIn("2026-01-01 00:00:00Z", report)
-        self.assertIn("2026-01-02 00:00:00Z", report)
+        self.assertIn("2026-01-01 00:00:00", report)
+        self.assertIn("2026-01-02 00:00:00", report)
         self.assertIn(first_run["run_id"][:8], report)
         self.assertIn(second_run["run_id"][:8], report)
 
@@ -687,8 +711,8 @@ class ResultAndReportTests(unittest.TestCase):
             report = report_path.read_text(encoding="utf-8")
             self.assertEqual(report.count('class="plotly-graph-div"'), 3)
             self.assertNotIn("2026-01-01T00:00:00Z", report)
-            self.assertIn("2026-01-02 00:00:00Z", report)
-            self.assertIn("2026-01-03 00:00:00Z", report)
+            self.assertIn("2026-01-02 00:00:00", report)
+            self.assertIn("2026-01-03 00:00:00", report)
 
     def test_runner_archives_json_and_generates_html(self):
         config = _count_mode_config()

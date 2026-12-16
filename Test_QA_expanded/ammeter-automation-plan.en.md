@@ -33,14 +33,14 @@ manual check.
 | R5 | Mean, median, standard deviation, min, max (L75-81) | Done | The pipeline now uses `calculate_statistics`; a run-level known-value test checks all five. |
 | R6 | Unique run ID (L88) | Done | UUID4 plus duplicate protection. |
 | R7 | Metadata storage (L89) | Done | Timestamps, status, configuration snapshot. |
-| R8 | Easy retrieval and comparison of history (L90) | Partial | Retrieval is a Python API only; comparison is a visual overlay only. Tasks T7 and T8. |
+| R8 | Easy retrieval and comparison of history (L90) | Done | Python API for retrieval; the report adds a numeric run-comparison table and overlay. A command-line history tool stays optional. |
 | R9 | Fix errors in supplied code and explain the fix (L119) | Done | README section "Fixes to the supplied code". |
-| R10 | Minimize external libraries (L120) | Partial | Plotly is a hard dependency of the core runner. Task T7 decides. |
+| R10 | Minimize external libraries (L120) | Done | PyYAML is required; Plotly is optional (graphs only) and the report works without it. |
 | R11 | Cross-platform compatibility (L121) | Done | 3.9-only annotations replaced; README states that only Python 3.14 was run. |
 | R12 | Clear, readable code (L122) | Done | `run_test` is long; acceptable for a POC. |
 | R13 | Sample test results as a deliverable (L115) | Open | `results/` is git-ignored. Task T5. |
 | R14 | README and brief design documentation (L114, L116) | Done | |
-| R15 | Clear, informative result reporting (L103) | Partial | Default report shows "Failed" because of simulated failures; run comparison is hard to read. Task T7. |
+| R15 | Clear, informative result reporting (L103) | Done | Real and simulated failures are separate and only real ones fail a device; one summary table; mean and standard-deviation band; run-comparison table. |
 
 Optional items in the specification (Bonus): visualization, advanced
 visualization, error simulation, configuration-driven testing, performance
@@ -121,7 +121,7 @@ Small, low-risk tasks first; each is one commit and updates the tracker above.
    statistics (R1, R3, R5).
 4. T5: Curated sample results in the repository (R13).
 5. T6 (done): Count mode with a configured sampling frequency (R4).
-6. T7: Redesigned HTML report (R15, R8, R10): real vs simulated failures,
+6. T7 (done): Redesigned HTML report (R15, R8, R10): real vs simulated failures,
    mean and standard-deviation band instead of a "projection", run-comparison
    table.
 7. T8: Capacity/load experiment (see below).
