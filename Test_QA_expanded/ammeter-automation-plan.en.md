@@ -14,11 +14,53 @@ The implementation-to-requirement and test mapping is in the
 
 ## Delivery status
 
-The required POC workflow and the automated coverage for the documented
-acceptance criteria are complete.
+The core workflow runs, but an independent review (2026-12-16) found gaps
+against the explicit assignment requirements. Earlier versions of this plan
+said no mandatory work remained; that was incorrect. The tracker below is the
+source of truth and is updated after each task.
 
-### Phase 1: Infrastructure — complete
+### Requirement tracker (source: `Exam/ammeter-test-specification.md`)
 
+Legend: Done / Partial / Open. "Proof" means an automated test or a recorded
+manual check.
+
+| # | Explicit requirement (spec line) | Status | Gap and planned task |
+| --- | --- | --- | --- |
+| R1 | `main.py` works and returns data (L9-10) | Partial | Works live; no automated test. Task T4. |
+| R2 | Document installed libraries (L11) | Done | README and `requirements.txt`. |
+| R3 | Unified API for three ammeters, consistent results (L63-66) | Done | Tests mock the socket; no live integration test. Task T4. |
+| R4 | Configurable count, duration and frequency, precise timing (L68-73) | Partial | Modes are mutually exclusive; count mode is unpaced, so "N samples at F Hz" is impossible. Task T6. |
+| R5 | Mean, median, standard deviation, min, max (L75-81) | Partial | Computed correctly, but the known-value test targets `calculate_statistics`, which the pipeline does not call. Task T4. |
+| R6 | Unique run ID (L88) | Done | UUID4 plus duplicate protection. |
+| R7 | Metadata storage (L89) | Done | Timestamps, status, configuration snapshot. |
+| R8 | Easy retrieval and comparison of history (L90) | Partial | Retrieval is a Python API only; comparison is a visual overlay only. Tasks T7 and T8. |
+| R9 | Fix errors in supplied code and explain the fix (L119) | Partial | README does not list the fixes. Task T3. |
+| R10 | Minimize external libraries (L120) | Partial | Plotly is a hard dependency of the core runner. Task T7 decides. |
+| R11 | Cross-platform compatibility (L121) | Partial | README claimed Python 3.8+, code used 3.9-only annotations. Task T2. |
+| R12 | Clear, readable code (L122) | Done | `run_test` is long; acceptable for a POC. |
+| R13 | Sample test results as a deliverable (L115) | Open | `results/` is git-ignored. Task T5. |
+| R14 | README and brief design documentation (L114, L116) | Done | |
+| R15 | Clear, informative result reporting (L103) | Partial | Default report shows "Failed" because of simulated failures; run comparison is hard to read. Task T7. |
+
+Optional items in the specification (Bonus): visualization, advanced
+visualization, error simulation, configuration-driven testing, performance
+consistency, relative accuracy. Only the first four are implemented.
+
+### Verification limits
+
+- The supported Python version is stated from what was verified. The suite
+  runs on Python 3.14. Python 3.8 is not available on the development machine
+  and a container runtime is not accessible, so 3.8 was never run. The
+  specification asks only for cross-platform compatibility (L121); it names no
+  Python version. The code avoids Python 3.9+ syntax and the README states
+  which versions were actually run.
+- The README mentions a manual live emulator campaign. Its evidence is the
+  archived JSON in the local, git-ignored `results/` directory, not the
+  repository.
+
+### Completed phases
+
+#### Phase 1: Infrastructure
 - Validated YAML configuration for sampling, devices, analysis, and results.
 - Aligned emulator ports and commands with the three supplied emulators.
 - Reused the supplied shared testing framework and client.
@@ -29,16 +71,13 @@ acceptance criteria are complete.
 - Archived each run as one JSON file containing all three ammeters.
 - Generated a self-contained Plotly HTML report from the archived run.
 
-### Phase 2: Requirement-based automated scenarios — complete
-
+#### Phase 2: Requirement-based automated scenarios
 - Tests cover measurement requests and responses for all three devices,
   sample counts and timing, statistics, result storage/retrieval, and error
   handling.
 - Simulated failures have a configurable exact count per ammeter and are
   identified in the JSON results and report.
-- Failed readings remain visible in the report, but are excluded from the
-  connecting line, moving average, and projection.
-- Run the automated suite from this directory with:
+- Run the suite from this directory with:
 
   ```sh
   python -m unittest discover -s tests -v
@@ -72,26 +111,44 @@ accuracy assessment or a reliable forecast.
 - Use sample standard deviation; at least two numeric readings are required
   for that statistic.
 
+## Remaining work, in order
+
+Small, low-risk tasks first; each is one commit and updates the tracker above.
+
+1. T2: Python version statement and 3.8-safe annotations (R11).
+2. T3: README section listing the fixes made to the supplied code (R9).
+3. T4: Automated proof for `main.py`, live emulator integration, and real
+   statistics (R1, R3, R5).
+4. T5: Curated sample results in the repository (R13).
+5. T6: Count mode with a configured sampling frequency (R4).
+6. T7: Redesigned HTML report (R15, R8, R10): real vs simulated failures,
+   mean and standard-deviation band instead of a "projection", run-comparison
+   table.
+7. T8: Capacity/load experiment (see below).
+
+## Capacity/load experiment (required by the project owner)
+
+This item is **not in `Exam/ammeter-test-specification.md`**; it came from the
+project's decision log (listed there as a bonus). The project owner has
+decided it is required, so it is tracked as required work and implemented
+last. It still needs the following definitions before implementation:
+
+- Decide whether load means total readings per run or readings per second.
+- Define observable pass/fail criteria, such as missing/invalid responses,
+  timeouts, emulator termination, or a latency limit.
+- Keep other settings fixed, increase the load until failure, then search the
+  passing/failing boundary. Repeat boundary candidates at least three times,
+  archive every attempt as JSON, and report the largest consistently passing
+  value rather than a one-off success.
+- Chart tested load against pass/fail and elapsed time, including throughput
+  or latency if collected.
+
 ## Deferred optional work
 
-These items are not required to complete the current assignment scope:
-
-- **Capacity/load experiment:** First agree whether to measure total readings
-  per run or readings per second. Define observable pass/fail criteria, such
-  as missing/invalid responses, timeouts, emulator termination, or a specified
-  latency limit. Keep other settings fixed, increase the load until failure,
-  then search the passing/failing boundary. Repeat boundary candidates at
-  least three times, archive every attempt as JSON, and report the largest
-  consistently passing value rather than a one-off success.
-- **Load visualization:** If the load experiment is approved, chart tested
-  load against pass/fail and elapsed time; include throughput or latency if
-  collected.
 - **Performance consistency:** Compare repeated runs under fixed settings and
-  report variation. This measures consistency, not accuracy.
+  report variation, for example with the coefficient of variation. This
+  measures precision, not accuracy.
 - **Accuracy assessment:** Requires a trusted reference measurement.
+- **Run-history CLI** (`list`, `show`, `compare`).
 - **Database migration:** Revisit only if JSON no longer meets operational
   needs.
-
-No additional mandatory implementation work is currently identified against
-the assignment acceptance criteria. Any optional expansion should be agreed
-and documented before implementation.
