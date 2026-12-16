@@ -1,19 +1,41 @@
 import threading
 from threading import Event
-from typing import Dict, Tuple
+from pathlib import Path
+from typing import Any, Dict, Optional, Tuple, Union
 
 from Ammeters.Circutor_Ammeter import CircutorAmmeter
 from Ammeters.Entes_Ammeter import EntesAmmeter
 from Ammeters.Greenlee_Ammeter import GreenleeAmmeter
 from Ammeters.client import request_current_from_ammeter
+from src.utils.config import load_config, validate_config
 
 
-def start_emulators(startup_timeout: float = 5.0) -> Dict[str, Tuple[int, bytes]]:
-    ammeters = {
-        "greenlee": GreenleeAmmeter(5001),
-        "entes": EntesAmmeter(5002),
-        "circutor": CircutorAmmeter(5003),
-    }
+AMMETER_CLASSES = {
+    "greenlee": GreenleeAmmeter,
+    "entes": EntesAmmeter,
+    "circutor": CircutorAmmeter,
+}
+
+
+def start_emulators(
+    config: Optional[Dict[str, Any]] = None,
+    startup_timeout: float = 5.0,
+) -> Dict[str, Tuple[int, bytes]]:
+    if config is None:
+        config = load_config()
+    else:
+        validate_config(config)
+    ammeters = {}
+    for name, ammeter_class in AMMETER_CLASSES.items():
+        settings = config["ammeters"][name]
+        ammeter = ammeter_class(settings["port"])
+        configured_command = settings["command"].encode("utf-8")
+        if configured_command != ammeter.get_current_command:
+            raise ValueError(
+                f"Configured command for {name} does not match its emulator"
+            )
+        ammeters[name] = ammeter
+
     ready_events = {name: Event() for name in ammeters}
 
     for name, ammeter in ammeters.items():
@@ -28,13 +50,17 @@ def start_emulators(startup_timeout: float = 5.0) -> Dict[str, Tuple[int, bytes]
             raise TimeoutError(f"{name} ammeter server did not start in time")
 
     return {
-        name: (ammeter.port, ammeter.get_current_command)
+        name: (
+            ammeter.port,
+            config["ammeters"][name]["command"].encode("utf-8"),
+        )
         for name, ammeter in ammeters.items()
     }
 
 
-def main() -> Dict[str, float]:
-    ammeters = start_emulators()
+def main(config_path: Optional[Union[str, Path]] = None) -> Dict[str, float]:
+    config = load_config(config_path)
+    ammeters = start_emulators(config)
     measurements = {}
 
     for name, (port, command) in ammeters.items():
