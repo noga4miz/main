@@ -1,5 +1,6 @@
 import threading
-import time
+from threading import Event
+from typing import Dict, Tuple
 
 from Ammeters.Circutor_Ammeter import CircutorAmmeter
 from Ammeters.Entes_Ammeter import EntesAmmeter
@@ -7,31 +8,42 @@ from Ammeters.Greenlee_Ammeter import GreenleeAmmeter
 from Ammeters.client import request_current_from_ammeter
 
 
-def run_greenlee_emulator():
-    greenlee = GreenleeAmmeter(5001)
-    greenlee.start_server()
+def start_emulators(startup_timeout: float = 5.0) -> Dict[str, Tuple[int, bytes]]:
+    ammeters = {
+        "greenlee": GreenleeAmmeter(5001),
+        "entes": EntesAmmeter(5002),
+        "circutor": CircutorAmmeter(5003),
+    }
+    ready_events = {name: Event() for name in ammeters}
 
-def run_entes_emulator():
-    entes = EntesAmmeter(5002)
-    entes.start_server()
+    for name, ammeter in ammeters.items():
+        threading.Thread(
+            target=ammeter.start_server,
+            kwargs={"ready_event": ready_events[name]},
+            daemon=True,
+        ).start()
 
-def run_circutor_emulator():
-    circutor = CircutorAmmeter(5003)
-    circutor.start_server()
+    for name, ready_event in ready_events.items():
+        if not ready_event.wait(startup_timeout):
+            raise TimeoutError(f"{name} ammeter server did not start in time")
+
+    return {
+        name: (ammeter.port, ammeter.get_current_command)
+        for name, ammeter in ammeters.items()
+    }
+
+
+def main() -> Dict[str, float]:
+    ammeters = start_emulators()
+    measurements = {}
+
+    for name, (port, command) in ammeters.items():
+        current = request_current_from_ammeter(port, command)
+        measurements[name] = current
+        print(f"{name.title()} measurement: {current:.6f} A")
+
+    return measurements
+
 
 if __name__ == "__main__":
-    # Start each ammeter in a separate thread
-    threading.Thread(target=run_greenlee_emulator, daemon=True).start()
-    threading.Thread(target=run_entes_emulator, daemon=True).start()
-    threading.Thread(target=run_circutor_emulator, daemon=True).start()
-
-    # This section is commented out because it shouldn't work.
-    # Read the README.md file as well as the source code if you need, and fix the problem.
-
-    # Wait for the servers to start, if you have problem restarting the servers between runs try increasing sleep time.
-    time.sleep(5)
-    # request_current_from_ammeter(5001, b'MEASURE_GREENLEE')  # Request from Greenlee Ammeter
-    # request_current_from_ammeter(5002, b'MEASURE_ENTES')  # Request from ENTES Ammeter
-    # request_current_from_ammeter(5003, b'MEASURE_CIRCUTOR')  # Request from CIRCUTOR Ammeter
-
-    pass
+    main()

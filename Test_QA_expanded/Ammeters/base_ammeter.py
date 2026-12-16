@@ -1,6 +1,8 @@
 import socket
 import time
 import random
+from threading import Event
+from typing import Optional
 from abc import ABC, abstractmethod
 
 NotImplementedErrorMsg = "Subclasses must implement this property."
@@ -10,24 +12,31 @@ class AmmeterEmulatorBase(ABC):
         self.port = port
         random.seed(time.time())  # Seed the random number generator for each instance
 
-    def start_server(self):
+    def start_server(self, ready_event: Optional[Event] = None):
         """
         Starts the server to listen for client requests.
         The server will run indefinitely, handling one client request at a time.
         """
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             s.bind(('localhost', self.port))
             s.listen()
             print(f"{self.__class__.__name__} is running on port {self.port}")
+            if ready_event is not None:
+                ready_event.set()
             while True:
                 conn, addr = s.accept()
                 with conn:
                     print(f"Connected by {addr}")
                     data = conn.recv(1024)
+                    if not data:
+                        continue
                     if data == self.get_current_command:
                         # Call the specific measure_current() method defined in subclasses
                         current = self.measure_current()
                         conn.sendall(str(current).encode('utf-8'))
+                    else:
+                        conn.sendall(b"ERROR: unsupported command")
 
     @property
     @abstractmethod
