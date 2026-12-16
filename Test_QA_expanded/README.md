@@ -11,7 +11,9 @@ measurement accuracy.
 
 ## Requirements
 
-- Python 3.8 or newer
+- Python 3.8 or newer is the intended target. The suite was run on Python
+  3.14 only; 3.8 was not available to run, so it is untested. The code avoids
+  syntax newer than 3.8.
 - PyYAML and Plotly (installed from `requirements.txt`)
 
 The automation and its tests otherwise use Python's standard library. Pytest,

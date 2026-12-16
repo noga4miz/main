@@ -2,7 +2,7 @@ import math
 import statistics
 from html import escape
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 from uuid import UUID
 
 import plotly.graph_objects as go
@@ -101,7 +101,7 @@ def _comparison_limit(run_result: Dict[str, Any]) -> int:
     return limit
 
 
-def _measurement_records(result: Dict[str, Any]) -> list[Dict[str, Any]]:
+def _measurement_records(result: Dict[str, Any]) -> List[Dict[str, Any]]:
     measurements = result.get("measurements", [])
     if not isinstance(measurements, list):
         raise ValueError("Ammeter measurements must be a list")
@@ -147,7 +147,7 @@ def _measurement_records(result: Dict[str, Any]) -> list[Dict[str, Any]]:
 
 def _passed_numeric_records(
     records: Sequence[Dict[str, Any]],
-) -> list[Dict[str, Any]]:
+) -> List[Dict[str, Any]]:
     return [
         record
         for record in records
@@ -157,7 +157,7 @@ def _passed_numeric_records(
 
 def _moving_average_projection(
     records: Sequence[Dict[str, Any]],
-) -> Optional[Dict[str, list[float]]]:
+) -> Optional[Dict[str, List[float]]]:
     passed = _passed_numeric_records(records)
     if not passed:
         return None
@@ -201,7 +201,7 @@ def _measurement_chart(
     runs: Sequence[Dict[str, Any]],
 ) -> str:
     figure = go.Figure()
-    latest_records: list[Dict[str, Any]] = []
+    latest_records: List[Dict[str, Any]] = []
     for run_index, run in enumerate(runs):
         result = run.get("ammeters", {}).get(ammeter_type, {})
         records = _measurement_records(result)
