@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from ..utils.config import load_config
-from .faults import SIMULATED_FAILURE
+from .fault_injection import FaultController, build_fault_plan
+from .faults import is_simulated
 from Ammeters.client import request_current_from_ammeter
 
 
@@ -96,7 +97,7 @@ def finalize_result(result: Dict[str, Any]) -> Dict[str, Any]:
         }
     elif any(
         measurement["status"] == "failed"
-        and (measurement["error"] or {}).get("type") != SIMULATED_FAILURE
+        and not is_simulated(measurement)
         for measurement in measurements
     ):
         result["status"] = "failed"
@@ -120,14 +121,47 @@ class AmmeterTestFramework:
         self,
         config_path: Optional[Union[str, Path]] = None,
         logger: Optional[Any] = None,
+        fault_controller: Optional[FaultController] = None,
     ):
         self.config = load_config(config_path)
-        self._error_random = random.Random()
         self.logger = logger
+        self.fault_controller = fault_controller
+        configured_seed = self.config["testing"].get("error_simulation", {}).get("seed")
+        # Recorded in every result, so a random fault plan can be repeated.
+        self.fault_seed = (
+            configured_seed
+            if configured_seed is not None
+            else random.randrange(2**32)
+        )
 
     def _log(self, level: str, message: str) -> None:
         if self.logger is not None:
             getattr(self.logger, level)(message)
+
+    def _fault_plan(
+        self,
+        ammeter_type: str,
+        requested_count: Optional[int],
+        sampling: Dict[str, Any],
+    ) -> Dict[int, str]:
+        simulation = self.config["testing"].get("error_simulation", {})
+        if not simulation.get("enabled", False):
+            return {}
+        if self.fault_controller is None:
+            self._log(
+                "warning",
+                f"{ammeter_type}: error simulation is enabled but no emulator "
+                "control is available; no faults are injected",
+            )
+            return {}
+        total = (
+            requested_count
+            if sampling["mode"] == "count"
+            else int(sampling["total_duration_seconds"] * sampling["sampling_frequency_hz"])
+        )
+        plan = build_fault_plan(simulation, ammeter_type, total, self.fault_seed)
+        self._log("info", f"{ammeter_type}: fault plan {plan or 'empty'} (seed {self.fault_seed})")
+        return plan
 
     def run_test(
         self,
@@ -193,6 +227,7 @@ class AmmeterTestFramework:
             f"(mode={mode}, port={settings['port']}, "
             f"range={lower_bound}..{upper_bound} A)",
         )
+        plan = self._fault_plan(ammeter_type, requested_count, sampling)
         started = time.monotonic()
         try:
             if mode == "count":
@@ -210,6 +245,7 @@ class AmmeterTestFramework:
                         lower_bound,
                         upper_bound,
                         ammeter_type,
+                        plan.get(len(result["measurements"]) + 1),
                     )
             else:
                 duration = sampling["total_duration_seconds"]
@@ -230,6 +266,7 @@ class AmmeterTestFramework:
                         lower_bound,
                         upper_bound,
                         ammeter_type,
+                        plan.get(len(result["measurements"]) + 1),
                     )
                     next_sample += interval
                     completed_at = time.monotonic()
@@ -249,43 +286,20 @@ class AmmeterTestFramework:
             }
 
         simulation = self.config["testing"].get("error_simulation", {})
-        configured_failures = simulation.get("failures_per_ammeter", 0)
-        injected_failures = 0
-        if simulation.get("enabled", False):
-            eligible = [
-                measurement
-                for measurement in result["measurements"]
-                if measurement["status"] == "passed"
-            ]
-            injectable_count = min(
-                configured_failures,
-                max(0, len(eligible) - 2),
-            )
-            selected = sorted(
-                self._error_random.sample(eligible, injectable_count),
-                key=lambda measurement: measurement["cycle"],
-            )
-            injected_failures = len(selected)
-            for failure_number, measurement in enumerate(selected, start=1):
-                self._log(
-                    "info",
-                    f"{ammeter_type} cycle {measurement['cycle']}: marked as "
-                    f"simulated failure {failure_number} of {injected_failures}",
-                )
-                measurement["status"] = "failed"
-                measurement["error"] = {
-                    "type": SIMULATED_FAILURE,
-                    "message": (
-                        f"Simulated failure {failure_number} of "
-                        f"{injected_failures} injected for this ammeter"
-                    ),
-                    "failure_number": failure_number,
-                    "failure_count": injected_failures,
-                }
+        injected = [
+            {"cycle": item["cycle"], "fault": item["injected_fault"]}
+            for item in result["measurements"]
+            if item.get("injected_fault")
+        ]
         result["error_simulation"] = {
             "enabled": simulation.get("enabled", False),
-            "configured_failures_per_ammeter": configured_failures,
-            "injected_failure_count": injected_failures,
+            "active": bool(plan),
+            "seed": self.fault_seed if simulation.get("enabled", False) else None,
+            "configured_failures_per_ammeter": simulation.get(
+                "failures_per_ammeter", 0
+            ),
+            "injected_failure_count": len(injected),
+            "injected": injected,
         }
 
         elapsed = time.monotonic() - started
@@ -322,13 +336,20 @@ class AmmeterTestFramework:
         lower_bound: float,
         upper_bound: float,
         ammeter_type: str = "",
+        fault: Optional[str] = None,
     ) -> None:
         current = None
         error = None
+        timeout = self.config["testing"].get("request_timeout_seconds", 5.0)
+        cycle = len(result["measurements"]) + 1
+        if fault:
+            self._log("info", f"{ammeter_type} cycle {cycle}: injecting fault {fault}")
+            self.fault_controller.apply(ammeter_type, fault)
         try:
             current = request_current_from_ammeter(
                 settings["port"],
                 settings["command"].encode("utf-8"),
+                timeout=timeout,
             )
             if (
                 isinstance(current, bool)
@@ -350,9 +371,16 @@ class AmmeterTestFramework:
                 "type": type(exc).__name__,
                 "message": str(exc),
             }
+        finally:
+            if fault:
+                self.fault_controller.clear(ammeter_type)
 
         status = "failed" if error is not None else "passed"
-        cycle = len(result["measurements"]) + 1
+        if fault and error is None:
+            self._log(
+                "warning",
+                f"{ammeter_type} cycle {cycle}: fault {fault} had no effect",
+            )
         if error is None:
             self._log("debug", f"{ammeter_type} cycle {cycle}: {current} A passed")
         else:
@@ -362,13 +390,14 @@ class AmmeterTestFramework:
                 f"{error['type']}: {error['message']}",
             )
         sample_time = time.monotonic() - started
-        result["measurements"].append(
-            {
-                "cycle": len(result["measurements"]) + 1,
-                "value": current,
-                "status": status,
-                "sample_time_seconds": sample_time,
-                "error": error,
-            }
-        )
+        reading = {
+            "cycle": cycle,
+            "value": current,
+            "status": status,
+            "sample_time_seconds": sample_time,
+            "error": error,
+        }
+        if fault:
+            reading["injected_fault"] = fault
+        result["measurements"].append(reading)
         result["sample_times_seconds"].append(sample_time)

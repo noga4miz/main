@@ -4,7 +4,8 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Union
 from uuid import uuid4
 
-from main import start_emulators
+from main import start_emulator_fleet
+from src.testing.fault_injection import FaultController
 from src.testing.html_report import generate_report
 from src.testing.result_store import save_run
 from src.testing.suite_runner import run_suite
@@ -60,8 +61,17 @@ def _run(
     results = {}
     startup_error = None
 
+    fleet = {}
     try:
-        start_emulators(framework.config)
+        fleet = start_emulator_fleet(framework.config)
+        framework.fault_controller = FaultController(
+            fleet,
+            framework.config["testing"].get("request_timeout_seconds", 5.0),
+            {
+                name: settings["current_range_a"]
+                for name, settings in framework.config["ammeters"].items()
+            },
+        )
     except (OSError, ValueError) as exc:
         startup_error = {
             "type": type(exc).__name__,
@@ -102,9 +112,11 @@ def _run(
                 if measurement["error"] is not None
             ]
             for measurement in failed_measurements[:3]:
+                injected = measurement.get("injected_fault")
                 print(
-                    f"  Cycle {measurement['cycle']} failed: "
-                    f"{measurement['error']['message']}"
+                    f"  Cycle {measurement['cycle']} failed"
+                    + (f" (injected: {injected})" if injected else "")
+                    + f": {measurement['error']['message']}"
                 )
             if len(failed_measurements) > 3:
                 print(f"  ... and {len(failed_measurements) - 3} more failures")

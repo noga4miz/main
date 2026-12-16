@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Sequence
 from uuid import uuid4
 
-from .faults import SIMULATED_FAILURE, fault_outcome, range_error
+from .faults import fault_outcome, range_error
 from .test_framework import finalize_result
 
 
@@ -20,8 +20,10 @@ def _utc_now() -> str:
 
 def _split(spec: str, label: str) -> List[str]:
     parts = spec.split(":")
-    if len(parts) != 3 or not all(parts):
+    if not 3 <= len(parts) <= 4 or not all(parts):
         raise ValueError(f"{label} must look like ammeter:cycle:value, got {spec!r}")
+    if len(parts) == 4 and label != "A fault":
+        raise ValueError(f"{label} takes exactly three parts, got {spec!r}")
     return parts
 
 
@@ -44,33 +46,18 @@ def _find_reading(
     )
 
 
-def _renumber_simulated(result: Dict[str, Any]) -> int:
-    simulated = [
-        reading
-        for reading in result["measurements"]
-        if (reading.get("error") or {}).get("type") == SIMULATED_FAILURE
-    ]
-    for number, reading in enumerate(simulated, start=1):
-        reading["error"].update(
-            {
-                "message": (
-                    f"Simulated failure {number} of {len(simulated)} "
-                    "injected for this ammeter"
-                ),
-                "failure_number": number,
-                "failure_count": len(simulated),
-            }
-        )
-    return len(simulated)
-
-
 def mutate_run(
     run: Dict[str, Any],
     faults: Sequence[str] = (),
     values: Sequence[str] = (),
 ) -> Dict[str, Any]:
-    """Return a new run with `ammeter:cycle:kind` faults and
-    `ammeter:cycle:amps` value changes applied."""
+    """Return a new run with the requested edits applied.
+
+    `faults` are `ammeter:cycle:kind` (a real failure, as if the device had
+    failed) or `ammeter:cycle:kind:injected` (labelled as an injected fault,
+    which is shown as simulated and does not fail the device). `values` are
+    `ammeter:cycle:amps` replacements.
+    """
     if not faults and not values:
         raise ValueError("Give at least one fault or value change")
     edited = copy.deepcopy(run)
@@ -78,7 +65,7 @@ def mutate_run(
     touched = set()
 
     for spec in values:
-        ammeter, cycle, text = _split(spec, "A value change")
+        ammeter, cycle, text = _split(spec, "A value change")[:3]
         try:
             value = float(text)
         except ValueError as exc:
@@ -88,6 +75,7 @@ def mutate_run(
         reading = _find_reading(edited, ammeter, cycle)
         lower, upper = configuration[ammeter]["current_range_a"]
         reading["value"] = value
+        reading.pop("injected_fault", None)
         if lower <= value <= upper:
             reading.update(status="passed", error=None)
         else:
@@ -95,7 +83,11 @@ def mutate_run(
         touched.add(ammeter)
 
     for spec in faults:
-        ammeter, cycle, kind = _split(spec, "A fault")
+        parts = _split(spec, "A fault")
+        ammeter, cycle, kind = parts[:3]
+        injected = len(parts) == 4
+        if injected and parts[3] != "injected":
+            raise ValueError(f"A fault's optional fourth part is 'injected', got {parts[3]!r}")
         reading = _find_reading(edited, ammeter, cycle)
         settings = configuration[ammeter]
         outcome = fault_outcome(
@@ -105,13 +97,21 @@ def mutate_run(
             reading.get("value"),
         )
         reading.update(status="failed", **outcome)
+        reading.pop("injected_fault", None)
+        if injected:
+            reading["injected_fault"] = kind
         touched.add(ammeter)
 
     for ammeter in touched:
         result = edited["ammeters"][ammeter]
-        injected = _renumber_simulated(result)
+        injected_readings = [
+            {"cycle": item["cycle"], "fault": item["injected_fault"]}
+            for item in result["measurements"]
+            if item.get("injected_fault")
+        ]
         simulation = result.setdefault("error_simulation", {})
-        simulation["injected_failure_count"] = injected
+        simulation["injected_failure_count"] = len(injected_readings)
+        simulation["injected"] = injected_readings
         result["status"] = "passed"
         result["error"] = None
         finalize_result(result)

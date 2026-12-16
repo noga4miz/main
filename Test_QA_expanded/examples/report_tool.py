@@ -5,7 +5,7 @@ Examples (from the Test_QA_expanded directory):
   python -m examples.report_tool list
   python -m examples.report_tool render --run latest
   python -m examples.report_tool mutate --from latest \\
-      --fault greenlee:5:timeout --fault entes:10:out_of_range \\
+      --fault greenlee:5:timeout --fault entes:10:out_of_range:injected \\
       --value circutor:3:0.5
 
 `mutate` never changes the original archive: it saves a new run, marked as an
@@ -47,8 +47,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--fault",
         action="append",
         default=[],
-        metavar="AMMETER:CYCLE:KIND",
-        help="kinds: " + ", ".join(FAULT_KINDS),
+        metavar="AMMETER:CYCLE:KIND[:injected]",
+        help="kinds: " + ", ".join(FAULT_KINDS)
+        + "; add ':injected' to show it as a deliberate (simulated) fault",
     )
     mutate.add_argument(
         "--value",

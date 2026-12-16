@@ -13,7 +13,7 @@ except ImportError:  # pragma: no cover - exercised by patching `go`
     get_plotlyjs = None
 
 from .result_store import PROJECT_ROOT, list_runs
-from .test_framework import SIMULATED_FAILURE
+from .faults import is_simulated
 
 
 AMMETER_ORDER = ("greenlee", "entes", "circutor")
@@ -139,11 +139,7 @@ def _measurement_records(result: Dict[str, Any]) -> List[Dict[str, Any]]:
             raise ValueError("Ammeter measurement value must be finite or null")
         if status == "passed" and value is None:
             raise ValueError("A passed measurement must include a numeric value")
-        simulated = (
-            status == "failed"
-            and isinstance(error, dict)
-            and error.get("type") == SIMULATED_FAILURE
-        )
+        simulated = status == "failed" and is_simulated(measurement)
         records.append(
             {
                 "cycle": cycle,
@@ -154,6 +150,9 @@ def _measurement_records(result: Dict[str, Any]) -> List[Dict[str, Any]]:
                 else ("passed" if status == "passed" else "failed"),
                 "error": error,
                 "seconds": seconds,
+                "fault": measurement.get("injected_fault")
+                if isinstance(measurement, dict)
+                else None,
             }
         )
     return records

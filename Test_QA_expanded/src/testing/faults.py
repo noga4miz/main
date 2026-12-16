@@ -5,16 +5,27 @@ same real problem, so an edited archive looks like a genuine failing run.
 """
 from typing import Any, Dict, Optional, Tuple
 
+# Legacy marker from older archives, where a valid reading was relabelled as
+# failed after sampling. New runs inject real faults (see `injected_fault`).
 SIMULATED_FAILURE = "SimulatedMeasurementFailure"
 
 FAULT_KINDS = {
-    "timeout": "no answer within the client timeout",
-    "connection_error": "connection refused (device not listening)",
-    "empty_response": "the device closed the connection without data",
+    "connection_error": "the device is switched off (connection refused)",
+    "timeout": "the device does not answer in time",
+    "empty_response": "the device closes the connection without data",
     "invalid_response": "a reply that is not a number",
     "out_of_range": "a number outside the configured current range",
-    "simulated": "a valid reading deliberately marked failed",
 }
+
+
+def is_simulated(measurement: Any) -> bool:
+    """True if a reading's failure was injected on purpose, not a real fault."""
+    if not isinstance(measurement, dict):
+        return False
+    error = measurement.get("error")
+    return bool(measurement.get("injected_fault")) or (
+        isinstance(error, dict) and error.get("type") == SIMULATED_FAILURE
+    )
 
 
 def fault_outcome(
@@ -58,11 +69,9 @@ def fault_outcome(
                 ),
             },
         }
-    if kind == "out_of_range":
-        if value is None or lower <= value <= upper:
-            value = upper * 1.5
-        return {"value": value, "error": range_error(value, lower, upper)}
-    return {"value": value, "error": {"type": SIMULATED_FAILURE, "message": ""}}
+    if value is None or lower <= value <= upper:
+        value = upper * 1.5
+    return {"value": value, "error": range_error(value, lower, upper)}
 
 
 def range_error(value: float, lower: float, upper: float) -> Dict[str, Any]:
