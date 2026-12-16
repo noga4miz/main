@@ -218,3 +218,5 @@ free. A separate live emulator campaign was also run manually.
 
 The original task requirements are in
 [`Exam/ammeter-test-specification.md`](Exam/ammeter-test-specification.md).
+The project work plan, including completed phases and deferred optional work,
+is in [`ammeter-automation-plan.en.md`](ammeter-automation-plan.en.md).
