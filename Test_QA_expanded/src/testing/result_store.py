@@ -82,6 +82,9 @@ def list_runs(output_directory: Union[str, Path]) -> List[Dict[str, Any]]:
             run_result = json.load(result_file)
         if not isinstance(run_result, dict) or "run_id" not in run_result:
             raise ValueError(f"Invalid archived result file: {result_path}")
+        run_id = _canonical_run_id(run_result["run_id"])
+        if run_id != result_path.stem:
+            raise ValueError(f"Run ID does not match archive filename: {result_path}")
         runs.append(run_result)
 
     return sorted(runs, key=lambda run: run.get("started_at", ""))

@@ -3,6 +3,7 @@ from typing import Any, Dict
 from uuid import uuid4
 
 from main import start_emulators
+from src.testing.html_report import generate_reports
 from src.testing.result_store import save_run
 from src.testing.test_framework import AmmeterTestFramework
 
@@ -60,8 +61,14 @@ def main() -> Dict[str, Any]:
         run_result,
         framework.config["result_management"]["output_directory"],
     )
+    reports = generate_reports(
+        run_result,
+        framework.config["result_management"]["output_directory"],
+    )
     print(f"Run ID: {run_id}")
     print(f"JSON results: {result_path}")
+    print(f"HTML report: {reports['run_report']}")
+    print(f"Run history: {reports['history_report']}")
 
     return run_result
 
