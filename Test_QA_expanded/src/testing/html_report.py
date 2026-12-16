@@ -79,13 +79,21 @@ def _error_simulation_description(run_result: Dict[str, Any]) -> str:
     )
     if not simulation.get("enabled", False):
         return "Disabled"
-    failure_count = simulation.get("failures_per_ammeter", 0)
-    if isinstance(failure_count, bool) or not isinstance(failure_count, int):
-        return "Enabled"
-    return (
-        f"Enabled: target {failure_count} per ammeter; "
-        f"{_outcome_counts(run_result)['simulated']} injected in this run"
+    description = (
+        f"Enabled: {_outcome_counts(run_result)['simulated']} faults injected "
+        "into the emulators in this run"
     )
+    failure_count = simulation.get("failures_per_ammeter")
+    if isinstance(failure_count, int) and not isinstance(failure_count, bool):
+        description += f" (random target {failure_count} per ammeter"
+        seeds = {
+            result.get("error_simulation", {}).get("seed")
+            for result in run_result.get("ammeters", {}).values()
+        } - {None}
+        if len(seeds) == 1:
+            description += f", seed {seeds.pop()}"
+        description += ")"
+    return description
 
 
 def _comparison_limit(run_result: Dict[str, Any]) -> int:
@@ -307,7 +315,7 @@ def _measurement_chart(
     labels = {
         "passed": "Passed",
         "failed": "Failed (real)",
-        "simulated": "Failed (simulated)",
+        "simulated": "Failed (injected)",
     }
     symbols = {"passed": "circle", "failed": "x", "simulated": "diamond-x"}
     for kind in ("passed", "failed", "simulated"):
@@ -403,7 +411,7 @@ def _run_comparison_table(
     return (
         "<h3>Run comparison (A)</h3>"
         '<div class="table-wrap"><table><thead><tr><th>Run</th>'
-        "<th>Attempts</th><th>Passed</th><th>Failed</th><th>Simulated</th>"
+        "<th>Attempts</th><th>Passed</th><th>Failed</th><th>Injected</th>"
         "<th>Mean</th><th>Median</th><th>Std dev</th><th>Min</th><th>Max</th>"
         "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
     )
@@ -413,7 +421,7 @@ def _failure_details(records: Sequence[Dict[str, Any]]) -> str:
     failures = [record for record in records if record["status"] == "failed"]
     if not failures:
         return ""
-    labels = {"failed": "Real failure", "simulated": "Simulated"}
+    labels = {"failed": "Real failure", "simulated": "Injected"}
     rows = []
     for record in failures:
         error = record.get("error")
@@ -424,7 +432,8 @@ def _failure_details(records: Sequence[Dict[str, Any]]) -> str:
         )
         rows.append(
             f"<tr><td>{record['cycle']}</td>"
-            f"<td>{escape(labels[record['kind']])}</td>"
+            f"<td>{escape(labels[record['kind']])}"
+            f"{escape(': ' + record['fault']) if record['fault'] else ''}</td>"
             f"<td>{escape(_format_number(record['value']))}</td>"
             f"<td>{escape(reason)}</td></tr>"
         )
@@ -615,7 +624,7 @@ def render_run_report(
     summary_table = (
         '<div class="table-wrap"><table><thead><tr><th>Device</th>'
         "<th>Status</th><th>Attempts</th><th>Passed</th><th>Failed</th>"
-        "<th>Simulated</th><th>Mean (A)</th><th>Median (A)</th>"
+        "<th>Injected</th><th>Mean (A)</th><th>Median (A)</th>"
         "<th>Std dev (A)</th><th>Min (A)</th><th>Max (A)</th>"
         "</tr></thead><tbody>" + "".join(summary_rows) + "</tbody></table></div>"
     )
@@ -629,13 +638,13 @@ def render_run_report(
           <p><span class="status {overall}">{overall.title()}</span>
             <span class="muted">A device fails only on real problems:
             invalid replies, out-of-range values, connection errors.
-            Simulated failures never fail a device.</span></p>
+            Faults injected on purpose never fail a device.</span></p>
           <div class="headline-counts">
             <article><span>Readings passed</span>
               <strong class="pass-number">{counts['passed']}</strong></article>
             <article><span>Real failures</span>
               <strong class="fail-number">{counts['failed']}</strong></article>
-            <article><span>Simulated failures</span>
+            <article><span>Injected faults</span>
               <strong class="sim-number">{counts['simulated']}</strong></article>
             <article><span>Devices passed</span>
               <strong class="pass-number">{device_counts['passed']}</strong></article>
@@ -668,8 +677,10 @@ def render_run_report(
               <li><span class="legend-pass">Green circles</span> passed the
                 range check; <span class="legend-fail">red crosses</span>
                 failed for a real reason; <span class="legend-sim">amber
-                diamonds</span> were valid readings deliberately marked
-                failed by error simulation.</li>
+                diamonds</span> failed because error simulation injected a
+                fault on purpose (device switched off, no reply, bad reply,
+                out-of-range value). The failure itself is real: the client
+                and error handling ran on it.</li>
               <li>The dashed line is the mean of passed readings and the
                 shaded band is one standard deviation around it: a narrow band
                 means consistent readings.</li>

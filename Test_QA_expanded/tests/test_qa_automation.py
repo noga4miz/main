@@ -896,33 +896,33 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertIn("1 standard deviation (passed readings)", report)
         self.assertIn("Moving average of last 5 passed readings", report)
         self.assertNotIn("Baseline projection", report)
-        for heading in ("Attempts", "Passed", "Failed", "Simulated", "Std dev"):
+        for heading in ("Attempts", "Passed", "Failed", "Injected", "Std dev"):
             self.assertIn(f"<th>{heading}", report)
         self.assertIn("Readings passed", report)
         self.assertIn("Real failures", report)
-        self.assertIn("Simulated failures", report)
+        self.assertIn("Injected faults", report)
 
         run["ammeters"]["greenlee"]["sampling"]["mode"] = "duration"
         self.assertIn(
             "measured rate 2.000000 readings/second", render_run_report(run)
         )
 
-    def test_html_report_separates_real_and_simulated_failures(self):
+    def test_html_report_separates_real_and_injected_failures(self):
         config = _count_mode_config()
         run = _run_result(config)
         greenlee = run["ammeters"]["greenlee"]
         greenlee["measurements"][1].update(
             status="failed",
-            error={
-                "type": "SimulatedMeasurementFailure",
-                "message": "Simulated failure 1 of 1 injected for this ammeter",
-            },
+            value=None,
+            injected_fault="timeout",
+            error={"type": "TimeoutError", "message": "timed out"},
         )
         greenlee["measurements"][2].update(
             status="failed",
             value=1000.0,
             error={"type": "ValueError", "message": "device unavailable"},
         )
+        greenlee["error_simulation"] = {"enabled": True, "seed": 99}
         greenlee["status"] = "failed"
         run["status"] = "failed"
         run["configuration"]["testing"]["error_simulation"].update(
@@ -940,13 +940,31 @@ class ResultAndReportTests(unittest.TestCase):
         )
         self.assertRegex(
             report,
-            r"Simulated failures</span>\s*<strong class=\"sim-number\">1</strong>",
+            r"Injected faults</span>\s*<strong class=\"sim-number\">1</strong>",
         )
-        self.assertIn("Simulated failure 1 of 1 injected", report)
+        self.assertIn("Injected: timeout", report)
+        self.assertIn("Real failure", report)
         self.assertIn("device unavailable", report)
-        self.assertIn("target 1 per ammeter; 1 injected in this run", report)
-        for color in ("#22c55e", "#ef4444", "#f59e0b"):
+        self.assertIn("1 faults injected into the emulators in this run", report)
+        self.assertIn("random target 1 per ammeter, seed 99", report)
+        for color in ("#22c55e", "#ef4444"):
             self.assertIn(color, report)
+
+    def test_html_report_still_reads_legacy_simulated_failures(self):
+        run = _run_result(_count_mode_config())
+        run["ammeters"]["greenlee"]["measurements"][1].update(
+            status="failed",
+            error={
+                "type": "SimulatedMeasurementFailure",
+                "message": "Simulated failure 1 of 1 injected for this ammeter",
+            },
+        )
+        report = render_run_report(run)
+        self.assertRegex(
+            report,
+            r"Injected faults</span>\s*<strong class=\"sim-number\">1</strong>",
+        )
+        self.assertIn("Simulated failure 1 of 1", report)
 
     def test_html_report_works_without_plotly(self):
         report_module = __import__(

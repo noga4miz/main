@@ -122,7 +122,7 @@ the test suite passing.
 | T12 | Emulator control: stop and restart a server, and server-side fault modes (no reply, slow reply, bad reply, out-of-range value). Tests run against live emulators. | Done |
 | T13 | Fault-injection engine: a seeded random plan (`failures_per_ammeter`) or explicit `scenarios` in the configuration, applied by turning real emulators off or into fault modes during sampling. **Replaces** the old post-hoc marking of valid readings as failed (one mechanism only). Also adds `request_timeout_seconds`. | Done |
 | T14 | Circuit breaker (`max_consecutive_failures`), so an unresponsive device cannot stall a run. | Done |
-| T15 | Align the report, the JSON edit tool and tests with injected faults (the tool can label an edit as injected or as a real failure). | Open |
+| T15 | Align the report, the JSON edit tool and tests with injected faults (the tool can label an edit as injected or as a real failure). | Done |
 | T16 | README section "Assumptions and requirement ambiguities". | Open |
 | T17 | Consistency metric (coefficient of variation) per device and run: the "performance consistency" bonus. | Open |
 | T18 | Audit for unused or duplicated code and configuration, make documentation and report text match the final behavior, regenerate the sample results. | Open |
