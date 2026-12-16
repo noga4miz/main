@@ -214,7 +214,7 @@ def _run_label(run: Dict[str, Any]) -> str:
 def _chart_unavailable() -> str:
     return (
         '<p class="empty">Charts are unavailable because Plotly is not '
-        "installed (<code>pip install plotly</code>). All numbers are in the "
+        "installed (<code translate=\"no\">pip install plotly</code>). All numbers are in the "
         "tables.</p>"
     )
 
@@ -446,6 +446,74 @@ def _outcome_counts(run_result: Dict[str, Any]) -> Dict[str, int]:
     return counts
 
 
+def _tests_card(run_result: Dict[str, Any]) -> str:
+    suite = run_result.get("test_suite")
+    if not isinstance(suite, dict):
+        return ""
+    css = "pass-number" if suite.get("status") == "passed" else "fail-number"
+    return (
+        "<article><span>Unit tests passed</span>"
+        f'<strong class="{css}">{suite.get("passed", 0)}/'
+        f'{suite.get("total", 0)}</strong></article>'
+    )
+
+
+def _test_suite_section(run_result: Dict[str, Any]) -> str:
+    suite = run_result.get("test_suite")
+    if not isinstance(suite, dict):
+        return (
+            "<section><h2>Automated tests</h2>"
+            '<p class="muted">The unit tests were not run for this report. '
+            "<code translate=\"no\">python -m examples.run_tests</code> runs them and includes "
+            "the results here.</p></section>"
+        )
+    rows = []
+    for key, entry in suite.get("by_requirement", {}).items():
+        state = "passed" if not entry["failed"] else "failed"
+        rows.append(
+            f"<tr><th scope=\"row\">{escape(key)}</th>"
+            f"<td>{escape(str(entry['title']))}</td><td>{entry['total']}</td>"
+            f"<td>{entry['passed']}</td><td>{entry['failed']}</td>"
+            f'<td><span class="status {state}">{state.title()}</span></td></tr>'
+        )
+    test_rows = []
+    for test in suite.get("tests", []):
+        message = (
+            f"<pre>{escape(str(test['message']))}</pre>"
+            if test.get("status") == "failed" and test.get("message")
+            else ""
+        )
+        status = escape(str(test.get("status", "unknown")))
+        test_rows.append(
+            f"<tr><td>{escape(str(test.get('requirement') or '-'))}</td>"
+            f"<td>{escape(str(test.get('group', '')))}</td>"
+            f"<td>{escape(str(test.get('description', '')))}{message}</td>"
+            f'<td><span class="status {status}">{status.title()}</span></td>'
+            f"<td>{test.get('duration_seconds', 0):.3f} s</td></tr>"
+        )
+    failed = suite.get("failed", 0)
+    return (
+        "<section><h2>Automated tests</h2>"
+        f"<p><span class=\"status {escape(str(suite.get('status', 'unknown')))}\">"
+        f"{escape(str(suite.get('status', 'unknown')).title())}</span> "
+        f"{suite.get('passed', 0)} of {suite.get('total', 0)} tests passed, "
+        f"{failed} failed, {suite.get('skipped', 0)} skipped, in "
+        f"{suite.get('duration_seconds', 0):.2f} seconds. Tests that use the "
+        "real emulators are in the group LiveEmulatorTests.</p>"
+        '<div class="table-wrap"><table><thead><tr><th>Requirement</th>'
+        "<th>What it covers</th><th>Tests</th><th>Passed</th><th>Failed</th>"
+        "<th>Result</th></tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table></div>"
+        f"<details{' open' if failed else ''}><summary>All tests "
+        f"({suite.get('total', 0)})</summary>"
+        '<div class="table-wrap"><table><thead><tr><th>Req.</th><th>Group</th>'
+        "<th>Test</th><th>Result</th><th>Time</th></tr></thead><tbody>"
+        + "".join(test_rows)
+        + "</tbody></table></div></details></section>"
+    )
+
+
 def render_run_report(
     run_result: Dict[str, Any],
     comparison_runs: Optional[Sequence[Dict[str, Any]]] = None,
@@ -551,8 +619,9 @@ def render_run_report(
               <strong class="pass-number">{device_counts['passed']}</strong></article>
             <article><span>Devices failed</span>
               <strong class="fail-number">{device_counts['failed']}</strong></article>
+            {_tests_card(run_result)}
           </div>
-          <p><strong>Run ID:</strong> <code>{escape(run_id)}</code>
+          <p><strong>Run ID:</strong> <code translate="no">{escape(run_id)}</code>
             &middot; <strong>Started (UTC):</strong>
             {escape(str(run_result.get('started_at', 'N/A')))}</p>
           <p><strong>Sampling plan:</strong>
@@ -591,6 +660,7 @@ def render_run_report(
               accuracy.</p>
           </section>
           {''.join(detail_sections)}
+          {_test_suite_section(run_result)}
         </main>
         """,
     )
@@ -623,6 +693,8 @@ def _page(title: str, body: str) -> str:
     .pass-number {{ color: #4ade80; }}
     .sim-number {{ color: #fbbf24; }}
     .legend-sim {{ color: #fbbf24; font-weight: 700; }}
+    pre {{ white-space: pre-wrap; color: #fecaca; font-size: .8rem; }}
+    .status.skipped {{ color: #d4d4d8; background: #27272a; border-color: #52525b; }}
     .muted {{ color: #a1a1aa; font-size: .92rem; }}
     .fail-number {{ color: #f87171; }}
     .table-wrap {{ width: 100%; max-width: 100%; overflow-x: auto; }}

@@ -23,6 +23,7 @@ from src.testing.html_report import (
     render_run_report,
 )
 from src.testing.result_store import list_runs, load_run, save_run
+from src.testing import suite_runner
 from src.testing.test_framework import AmmeterTestFramework, calculate_statistics
 from src.utils.config import load_config, validate_config
 
@@ -749,6 +750,59 @@ class ResultAndReportTests(unittest.TestCase):
                 list((Path(directory) / "html").glob("*.html")),
                 [report_path],
             )
+
+
+class TestSuiteReportingTests(unittest.TestCase):
+    def _sample_suite(self):
+        # Built here, not at module level, so discovery never runs it.
+        class SampleChecks(unittest.TestCase):
+            def test_passes(self):
+                pass
+
+            def test_fails(self):
+                self.fail("deliberate failure for the report")
+
+            @unittest.skip("not applicable")
+            def test_skipped(self):
+                pass
+
+        return unittest.defaultTestLoader.loadTestsFromTestCase(SampleChecks)
+
+    def test_suite_results_are_serializable_and_grouped(self):
+        result = suite_runner.run_suite(suite=self._sample_suite())
+        json.dumps(result, allow_nan=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(
+            (result["total"], result["passed"], result["failed"], result["skipped"]),
+            (3, 1, 1, 1),
+        )
+        failed = [t for t in result["tests"] if t["status"] == "failed"][0]
+        self.assertIn("deliberate failure", failed["message"])
+        self.assertEqual(result["by_requirement"]["other"]["total"], 3)
+
+    def test_report_shows_automated_test_results(self):
+        run = _run_result(_count_mode_config())
+        without = render_run_report(run)
+        self.assertIn("The unit tests were not run", without)
+
+        run["test_suite"] = suite_runner.run_suite(suite=self._sample_suite())
+        report = render_run_report(run)
+        self.assertIn("<h2>Automated tests</h2>", report)
+        self.assertIn("1 of 3 tests passed, 1 failed, 1 skipped", report)
+        self.assertIn("deliberate failure for the report", report)
+        self.assertIn("Unit tests passed", report)
+
+    def test_every_test_is_mapped_to_a_requirement(self):
+        discovered = {
+            suite_runner.method_name_of(test.id())
+            for test in suite_runner._iter_tests(suite_runner.discover_tests())
+            if not test.id().split(".")[-2].startswith("_")
+        }
+        self.assertEqual(discovered - set(suite_runner.TEST_REQUIREMENTS), set())
+        self.assertTrue(
+            set(suite_runner.TEST_REQUIREMENTS.values())
+            <= set(suite_runner.REQUIREMENT_TITLES)
+        )
 
 
 if __name__ == "__main__":

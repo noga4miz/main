@@ -7,6 +7,7 @@ from uuid import uuid4
 from main import start_emulators
 from src.testing.html_report import generate_report
 from src.testing.result_store import save_run
+from src.testing.suite_runner import run_suite
 from src.testing.test_framework import AmmeterTestFramework
 
 
@@ -14,8 +15,22 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def main(config_path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
+def main(
+    config_path: Optional[Union[str, Path]] = None,
+    include_test_suite: bool = False,
+) -> Dict[str, Any]:
     framework = AmmeterTestFramework(config_path)
+    test_suite = None
+    if include_test_suite:
+        test_suite = run_suite()
+        print(
+            f"Automated tests: {test_suite['passed']} passed, "
+            f"{test_suite['failed']} failed, {test_suite['skipped']} skipped "
+            f"(of {test_suite['total']})"
+        )
+        for test in test_suite["tests"]:
+            if test["status"] == "failed":
+                print(f"  FAILED {test['id']}")
     run_id = str(uuid4())
     started_at = _utc_now()
     results = {}
@@ -72,7 +87,7 @@ def main(config_path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
                 print(f"  Error: {result['error']['message']}")
 
     run_result = {
-        "schema_version": 2,
+        "schema_version": 3,
         "run_id": run_id,
         "started_at": started_at,
         "finished_at": _utc_now(),
@@ -80,10 +95,12 @@ def main(config_path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
             "passed"
             if startup_error is None
             and all(result["status"] == "passed" for result in results.values())
+            and (test_suite is None or test_suite["status"] == "passed")
             else "failed"
         ),
         "configuration": framework.config,
         "ammeters": results,
+        "test_suite": test_suite,
         "error": startup_error,
     }
     result_path = save_run(
@@ -107,6 +124,12 @@ if __name__ == "__main__":
         "--config",
         help="configuration file (default: config/config.yaml)",
     )
-    test_results = main(parser.parse_args().config)
+    parser.add_argument(
+        "--no-suite",
+        action="store_true",
+        help="skip running the automated unit tests before the campaign",
+    )
+    arguments = parser.parse_args()
+    test_results = main(arguments.config, include_test_suite=not arguments.no_suite)
     if test_results["status"] != "passed":
         raise SystemExit(1)

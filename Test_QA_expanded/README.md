@@ -53,7 +53,7 @@ Run the complete measurement campaign with one command:
 python -m examples.run_tests
 ```
 
-The runner starts all three emulators, waits for them to be ready, requests the
+The runner first runs the automated unit tests, then starts all three emulators, waits for them to be ready, requests the
 configured samples, prints each device's status and statistics, and saves the
 results. It exits with a non-zero status if startup or a device test fails.
 
@@ -161,6 +161,11 @@ The run report shows:
 - A failure-details list per ammeter and, when several runs are selected, a
   run-comparison table (attempts, passed, failed, simulated and the five
   statistics for each run).
+- An **Automated tests** section: every unit test with its result, grouped by
+  the requirement it proves (including the `main.py` and live-emulator
+  tests), plus a headline count. It appears when the run was started with
+  `python -m examples.run_tests`, which runs the suite first; use
+  `--no-suite` to skip it. A failing test fails the run.
 - Errors and the latest run's sampling plan.
 
 Set `analysis.visualization.history_runs_to_compare` in
@@ -171,6 +176,11 @@ graph uses its own vertical scale because the ammeters produce different
 current ranges. Values are randomized emulator output and say nothing about
 physical accuracy.
 
+The report page is plain HTML (`lang="en"`), so a browser's built-in
+translation or a translation extension works on it; run IDs and commands are
+marked `translate="no"`. Text inside the graphs is drawn by Plotly and may
+not be translated.
+
 Plotly is optional for the report. If it is not installed, the report is
 generated with every table and a notice in place of the graphs.
 
@@ -180,8 +190,8 @@ The JSON archive can also be accessed from Python using `save_run`, `load_run`,
 ### Sample results
 
 [`sample_results/`](sample_results/) holds two real runs (50 readings per
-ammeter at 20 Hz, three simulated failures each) and the report that compares
-them: open [`sample_results/html/latest.html`](sample_results/html/latest.html).
+ammeter at 20 Hz, three simulated failures each, each with the 38 unit tests)
+and the report that compares them: open [`sample_results/html/latest.html`](sample_results/html/latest.html).
 They were produced with:
 
 ```sh

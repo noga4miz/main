@@ -124,7 +124,9 @@ Small, low-risk tasks first; each is one commit and updates the tracker above.
 6. T7 (done): Redesigned HTML report (R15, R8, R10): real vs simulated failures,
    mean and standard-deviation band instead of a "projection", run-comparison
    table.
-7. T8: Capacity/load experiment (see below).
+7. T9 (done): The report includes the automated test results, grouped by
+   requirement, and `run_tests` runs the suite first (R15).
+8. T8: Capacity/load experiment (see below).
 
 ## Capacity/load experiment (required by the project owner)
 
