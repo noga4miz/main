@@ -43,6 +43,22 @@ def _device_result(config, ammeter_type):
     }
 
 
+def _count_mode_config():
+    config = copy.deepcopy(load_config())
+    sampling = config["testing"]["sampling"]
+    sampling["mode"] = "count"
+    sampling["measurements_count"] = 3
+    sampling["total_duration_seconds"] = None
+    sampling["sampling_frequency_hz"] = None
+    return config
+
+
+def _write_config(directory, config):
+    config_path = Path(directory) / "config.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    return config_path
+
+
 def _run_result(config):
     return {
         "schema_version": 1,
@@ -85,7 +101,11 @@ class MeasurementTests(unittest.TestCase):
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_count_run_collects_configured_samples(self, request_current):
         request_current.side_effect = [0.2, 0.3, 0.4]
-        result = AmmeterTestFramework().run_test("greenlee")
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(
+                _write_config(directory, _count_mode_config())
+            )
+        result = framework.run_test("greenlee")
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["measurements"], [0.2, 0.3, 0.4])
         self.assertEqual(result["sampling"]["collected_count"], 3)
@@ -102,7 +122,7 @@ class MeasurementTests(unittest.TestCase):
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_duration_mode_collects_readings(self, request_current):
-        config = copy.deepcopy(load_config())
+        config = _count_mode_config()
         sampling = config["testing"]["sampling"]
         sampling["mode"] = "duration"
         sampling["measurements_count"] = None
@@ -110,9 +130,7 @@ class MeasurementTests(unittest.TestCase):
         sampling["sampling_frequency_hz"] = 40
         request_current.return_value = 0.25
         with tempfile.TemporaryDirectory() as directory:
-            config_path = Path(directory) / "config.yaml"
-            config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
-            framework = AmmeterTestFramework(config_path)
+            framework = AmmeterTestFramework(_write_config(directory, config))
         result = framework.run_test("greenlee")
         self.assertEqual(result["status"], "passed")
         self.assertGreaterEqual(result["sampling"]["collected_count"], 2)
@@ -121,7 +139,7 @@ class MeasurementTests(unittest.TestCase):
 
 class ResultAndReportTests(unittest.TestCase):
     def test_json_run_round_trip_and_duplicate_protection(self):
-        config = load_config()
+        config = _count_mode_config()
         run = _run_result(config)
         with tempfile.TemporaryDirectory() as directory:
             path = save_run(run, directory)
@@ -142,7 +160,7 @@ class ResultAndReportTests(unittest.TestCase):
                 list_runs(directory)
 
     def test_html_report_explains_metrics_and_shows_all_graphs(self):
-        config = load_config()
+        config = _count_mode_config()
         run = _run_result(config)
         report = render_run_report(run)
         self.assertEqual(report.count('<svg class="chart"'), 3)
@@ -160,7 +178,7 @@ class ResultAndReportTests(unittest.TestCase):
             render_run_report({"run_id": "../history"})
 
     def test_history_links_archived_run_details(self):
-        config = load_config()
+        config = _count_mode_config()
         run = _run_result(config)
         history = render_history_report([run])
         self.assertIn(f'href="{run["run_id"]}.html"', history)
@@ -168,7 +186,7 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertIn("Greenlee mean / SD", history)
 
     def test_runner_archives_json_and_generates_html(self):
-        config = copy.deepcopy(load_config())
+        config = _count_mode_config()
         with tempfile.TemporaryDirectory() as directory:
             config["result_management"]["output_directory"] = directory
             framework = SimpleNamespace(
