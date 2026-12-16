@@ -63,6 +63,26 @@ def validate_config(config: Dict[str, Any]) -> None:
     else:
         raise ValueError("testing.sampling.mode must be 'count' or 'duration'")
 
+    error_simulation = _require_mapping(
+        testing.get(
+            "error_simulation",
+            {"enabled": False, "failure_rate": 0.0},
+        ),
+        "testing.error_simulation",
+    )
+    if not isinstance(error_simulation.get("enabled"), bool):
+        raise ValueError("testing.error_simulation.enabled must be a boolean")
+    failure_rate = error_simulation.get("failure_rate")
+    if (
+        isinstance(failure_rate, bool)
+        or not isinstance(failure_rate, (int, float))
+        or not isfinite(failure_rate)
+        or not 0 <= failure_rate <= 1
+    ):
+        raise ValueError(
+            "testing.error_simulation.failure_rate must be a number in 0..1"
+        )
+
     ammeters = _require_mapping(config.get("ammeters"), "ammeters")
     missing_ammeters = set(AMMETER_TYPES).difference(ammeters)
     if missing_ammeters:

@@ -12,7 +12,11 @@ from uuid import uuid4
 import yaml
 
 from examples import run_tests
-from src.testing.html_report import generate_report, render_run_report
+from src.testing.html_report import (
+    _linear_projection,
+    generate_report,
+    render_run_report,
+)
 from src.testing.result_store import list_runs, load_run, save_run
 from src.testing.test_framework import AmmeterTestFramework, calculate_statistics
 from src.utils.config import load_config, validate_config
@@ -24,6 +28,29 @@ def _device_result(config, ammeter_type):
         "entes": [20.0, 30.0, 40.0],
         "circutor": [0.02, 0.03, 0.04],
     }[ammeter_type]
+    reading_records = [
+        {
+            "cycle": index,
+            "value": value,
+            "status": "passed",
+            "sample_time_seconds": (index - 1) * 0.5,
+            "error": None,
+        }
+        for index, value in enumerate(readings, start=1)
+    ]
+    passed_statistics = calculate_statistics(readings)
+    passed_statistics.update(
+        {"count": len(readings), "numeric_count": len(readings)}
+    )
+    empty_statistics = {
+        "count": 0,
+        "numeric_count": 0,
+        "mean": None,
+        "median": None,
+        "standard_deviation": None,
+        "minimum": None,
+        "maximum": None,
+    }
     return {
         "ammeter_type": ammeter_type,
         "status": "passed",
@@ -33,12 +60,16 @@ def _device_result(config, ammeter_type):
             "total_duration_seconds": None,
             "sampling_frequency_hz": None,
             "collected_count": len(readings),
+            "attempted_count": len(readings),
             "elapsed_seconds": 1.0,
             "actual_sampling_frequency_hz": 2.0,
         },
-        "measurements": readings,
+        "measurements": reading_records,
         "sample_times_seconds": [0.0, 0.5, 1.0],
-        "statistics": calculate_statistics(readings),
+        "statistics": {
+            "passed": passed_statistics,
+            "failed": empty_statistics,
+        },
         "error": None,
     }
 
@@ -50,6 +81,7 @@ def _count_mode_config():
     sampling["measurements_count"] = 3
     sampling["total_duration_seconds"] = None
     sampling["sampling_frequency_hz"] = None
+    config["testing"]["error_simulation"]["enabled"] = False
     return config
 
 
@@ -61,7 +93,7 @@ def _write_config(directory, config):
 
 def _run_result(config):
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": str(uuid4()),
         "started_at": "2026-01-01T00:00:00Z",
         "finished_at": "2026-01-01T00:00:01Z",
@@ -92,6 +124,12 @@ class ConfigurationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "in 1..5"):
             validate_config(config)
 
+    def test_error_simulation_rate_must_be_between_zero_and_one(self):
+        config = _count_mode_config()
+        config["testing"]["error_simulation"]["failure_rate"] = 1.1
+        with self.assertRaisesRegex(ValueError, "failure_rate"):
+            validate_config(config)
+
 
 class MeasurementTests(unittest.TestCase):
     def test_statistics_use_sample_standard_deviation(self):
@@ -113,9 +151,13 @@ class MeasurementTests(unittest.TestCase):
             )
         result = framework.run_test("greenlee")
         self.assertEqual(result["status"], "passed")
-        self.assertEqual(result["measurements"], [0.2, 0.3, 0.4])
+        self.assertEqual(
+            [reading["value"] for reading in result["measurements"]],
+            [0.2, 0.3, 0.4],
+        )
         self.assertEqual(result["sampling"]["collected_count"], 3)
-        self.assertAlmostEqual(result["statistics"]["mean"], 0.3)
+        self.assertEqual(result["sampling"]["attempted_count"], 3)
+        self.assertAlmostEqual(result["statistics"]["passed"]["mean"], 0.3)
         self.assertEqual(request_current.call_count, 3)
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
@@ -123,8 +165,57 @@ class MeasurementTests(unittest.TestCase):
         request_current.return_value = 1000.0
         result = AmmeterTestFramework().run_test("greenlee")
         self.assertEqual(result["status"], "failed")
-        self.assertIn("outside the configured range", result["error"]["message"])
-        self.assertEqual(result["measurements"], [])
+        self.assertIn(
+            "outside the configured range",
+            result["measurements"][0]["error"]["message"],
+        )
+        self.assertEqual(result["sampling"]["attempted_count"], 50)
+        self.assertEqual(result["statistics"]["failed"]["count"], 50)
+        self.assertEqual(request_current.call_count, 50)
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_failed_sample_does_not_stop_remaining_count_samples(
+        self, request_current
+    ):
+        request_current.side_effect = [0.2, 1000.0, 0.4]
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(
+                _write_config(directory, _count_mode_config())
+            )
+        result = framework.run_test("greenlee")
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["sampling"]["attempted_count"], 3)
+        self.assertEqual(result["statistics"]["passed"]["count"], 2)
+        self.assertEqual(result["statistics"]["failed"]["count"], 1)
+        self.assertEqual(result["statistics"]["failed"]["numeric_count"], 1)
+        self.assertEqual(request_current.call_count, 3)
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_configured_error_simulation_marks_selected_points_failed(
+        self, request_current
+    ):
+        config = _count_mode_config()
+        config["testing"]["error_simulation"] = {
+            "enabled": True,
+            "failure_rate": 0.1,
+        }
+        request_current.return_value = 0.25
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+        with patch.object(
+            framework._error_random,
+            "random",
+            side_effect=[0.01, 0.9, 0.02],
+        ):
+            result = framework.run_test("greenlee")
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["statistics"]["passed"]["count"], 1)
+        self.assertEqual(result["statistics"]["failed"]["count"], 2)
+        self.assertEqual(
+            result["measurements"][0]["error"]["type"],
+            "SimulatedMeasurementFailure",
+        )
+        self.assertEqual(request_current.call_count, 3)
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_duration_mode_collects_readings(self, request_current):
@@ -172,17 +263,65 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertEqual(report.count('class="plotly-graph-div"'), 3)
         self.assertIn("What do these numbers mean?", report)
         self.assertIn("Measurement cycle", report)
-        self.assertIn("Run start time (UTC)", report)
         self.assertIn("Mean", report)
         self.assertNotIn("actual rate", report)
+        self.assertIn("white trend line", report)
+        self.assertIn("projection covers 10 future cycles", report)
+        self.assertIn("Passed readings", report)
+        self.assertIn("Failed readings", report)
 
         run["ammeters"]["greenlee"]["sampling"]["mode"] = "duration"
         duration_report = render_run_report(run)
         self.assertIn("measured rate 2.000000 readings/second", duration_report)
 
+    def test_html_report_colors_failed_points_and_summarizes_counts(self):
+        config = _count_mode_config()
+        run = _run_result(config)
+        greenlee = run["ammeters"]["greenlee"]
+        failed_reading = greenlee["measurements"][1]
+        failed_reading["status"] = "failed"
+        failed_reading["error"] = {
+            "type": "ValueError",
+            "message": "Outside configured range",
+        }
+        greenlee["status"] = "failed"
+        greenlee["statistics"]["passed"]["count"] = 2
+        greenlee["statistics"]["failed"] = {
+            "count": 1,
+            "numeric_count": 1,
+            "mean": 0.3,
+            "median": 0.3,
+            "standard_deviation": None,
+            "minimum": 0.3,
+            "maximum": 0.3,
+        }
+        run["status"] = "failed"
+
+        report = render_run_report(run)
+        self.assertIn("Passed readings</span>", report)
+        self.assertIn("Failed readings</span>", report)
+        self.assertIn("Red crosses: failed.", report)
+        self.assertIn("Outside configured range", report)
+        self.assertIn("#22c55e", report)
+        self.assertIn("#ef4444", report)
+
     def test_html_report_rejects_invalid_run_id(self):
         with self.assertRaisesRegex(ValueError, "valid run ID"):
             render_run_report({"run_id": "../history"})
+
+    def test_projection_uses_passed_values_and_extends_ten_cycles(self):
+        projection = _linear_projection(
+            [
+                {"cycle": 1, "value": 10.0, "status": "passed"},
+                {"cycle": 2, "value": 20.0, "status": "passed"},
+                {"cycle": 3, "value": 1000.0, "status": "failed"},
+            ]
+        )
+        self.assertIsNotNone(projection)
+        self.assertEqual(projection["trend_y"], [10.0, 20.0])
+        self.assertEqual(projection["projection_x"][0], 2.0)
+        self.assertEqual(projection["projection_x"][-1], 12.0)
+        self.assertEqual(projection["projection_y"][-1], 120.0)
 
     def test_report_overlays_run_measurements_with_dates(self):
         config = _count_mode_config()

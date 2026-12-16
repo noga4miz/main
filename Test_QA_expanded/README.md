@@ -74,8 +74,24 @@ modes:
 - `duration`: set `total_duration_seconds` and `sampling_frequency_hz` to
   positive values. Set `measurements_count` to `null`.
 
-The default is three readings per ammeter. The configuration also holds the
-device ports, exact emulator commands, and valid current ranges:
+The current configuration requests 50 attempts per ammeter. The configuration
+also holds the device ports, exact emulator commands, and valid current ranges.
+Its `testing.error_simulation` section deliberately marks a configurable
+percentage of otherwise in-range readings as failed so the reporting path can
+be exercised. It is enabled at 5% for this demo; set `enabled: false` to
+disable simulated failures:
+
+```yaml
+testing:
+  error_simulation:
+    enabled: true
+    failure_rate: 0.05
+```
+
+The simulation does not alter the numeric reading. It marks that attempt as a
+simulated failure, records the reason, and continues the rest of the sampling
+plan. Real out-of-range readings and request errors are also recorded as
+failures.
 
 | Ammeter | Port | Command |
 | --- | ---: | --- |
@@ -103,37 +119,38 @@ Open `results/html/latest.html` to review the latest run and its charts. Older
 run data remains in the JSON archive; the HTML report itself is not duplicated
 for every run.
 
+Each JSON measurement now records its cycle, value, pass/fail outcome, sample
+time, and any error. The `statistics` object has separate `passed` and `failed`
+groups, each with a count and descriptive statistics for available numeric
+values. A request error without a numeric reading contributes to the failed
+count but not to numeric statistics. Older JSON archives remain readable and
+are treated as having passed numeric readings because they predate per-sample
+outcomes.
+
 The run report shows:
 
-- Overall and per-device pass/fail status and sample counts.
-- A compact comparison of each device's mean and sample standard deviation.
-- Exactly three interactive graphs: one per ammeter. Each colored line shows
-  that ammeter's readings over all measurement cycles in one run.
-- A legend with each run's start date and run ID; hover to inspect cycle values.
-- All five required statistics and plain-language explanations.
+- Passed/failed measurement totals and passed/failed device totals at the top.
+- Exactly three interactive graphs: one per ammeter, with passed points in
+  green and failed points in red.
+- A linear trend line based on passed points from the latest run, plus a
+  dashed projection over the next 10 cycles. Both are explicitly illustrative:
+  the emulators generate random values, so the projection is not a prediction.
+- Run dates and IDs in the legend; hover to inspect individual cycle values.
+- Separate statistics for passed and failed numeric readings, plus failure
+  details for attempts without a valid numeric point.
 - Errors and the latest run's sampling plan.
 
 Set `analysis.visualization.history_runs_to_compare` in
 [`config/config.yaml`](config/config.yaml) to choose how many recent runs to
 overlay: `1` shows only the latest run by default, and values up to `5` add
-older runs as differently colored lines. The setting is capped at five runs.
+older runs. Passed/failed colors stay consistent across runs; the legend labels
+each run by date and ID. The setting is capped at five runs.
 Each graph uses its own vertical scale because the ammeters produce different
 current ranges. Since emulator values are randomized, the lines can fluctuate
 and should not be read as a physical-accuracy trend.
 
 The JSON archive can also be accessed from Python using `save_run`, `load_run`,
 `list_runs`, and `load_runs` in `src.testing.result_store`.
-
-### Example output
-
-An observed three-reading emulator run produced the following summary (new runs
-will differ because the emulators generate randomized values):
-
-| Ammeter | Status | Readings | Mean (A) | Sample standard deviation (A) |
-| --- | --- | ---: | ---: | ---: |
-| Greenlee | Passed | 3 | 0.073188 | 0.051794 |
-| ENTES | Passed | 3 | 44.200935 | 10.040494 |
-| CIRCUTOR | Passed | 3 | 0.035404 | 0.007498 |
 
 The complete JSON and HTML for every local run are generated under `results/`.
 That directory is intentionally ignored by Git so repeated runs do not add
@@ -156,7 +173,8 @@ archive/report workflow.
 - The supplied `AmmeterTestFramework` is completed and reused; this project
   does not replace it with pytest.
 - Randomized readings are checked against numeric validity and configured
-  emulator bounds, not against exact expected values.
+  emulator bounds, not against exact expected values. Simulated failures are
+  clearly distinguished from actual invalid responses.
 - Standard deviation is the sample standard deviation and requires at least two
   measurements.
 - JSON is the POC archive: one file per run, with all three ammeters. A
@@ -166,10 +184,10 @@ archive/report workflow.
 - The emulator startup and client flow were aligned with the supplied emulator
   ports and commands. The client now reports invalid or empty measurement
   responses explicitly.
-- Physical accuracy assessment, error simulation, advanced visualization,
-  performance-consistency studies, and load-capacity searches are optional
-  future work. Accuracy requires a trusted reference; capacity testing first
-  needs an agreed metric and pass/fail criteria.
+- Physical accuracy assessment, performance-consistency studies, and
+  load-capacity searches remain optional future work. Accuracy requires a
+  trusted reference; capacity testing first needs an agreed metric and
+  pass/fail criteria.
 
 The original task requirements are in
 [`Exam/ammeter-test-specification.md`](Exam/ammeter-test-specification.md).

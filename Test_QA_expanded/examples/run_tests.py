@@ -34,16 +34,43 @@ def main() -> Dict[str, Any]:
             sampling = result["sampling"]
             print(
                 f"{ammeter_type.title()}: {result['status'].upper()} "
-                f"({sampling['collected_count']} measurements)"
+                f"({sampling['attempted_count']} attempts, "
+                f"{sampling['collected_count']} numeric readings)"
             )
-            if result["statistics"] is not None:
-                for name, value in result["statistics"].items():
-                    print(f"  {name.replace('_', ' ').title()}: {value:.6f} A")
+            for outcome in ("passed", "failed"):
+                statistics = result["statistics"][outcome]
+                print(
+                    f"  {outcome.title()}: {statistics['count']} "
+                    f"({statistics['numeric_count']} numeric)"
+                )
+                if statistics["numeric_count"]:
+                    for name in (
+                        "mean",
+                        "median",
+                        "standard_deviation",
+                        "minimum",
+                        "maximum",
+                    ):
+                        value = statistics[name]
+                        formatted = "N/A" if value is None else f"{value:.6f} A"
+                        print(f"    {name.replace('_', ' ').title()}: {formatted}")
+            failed_measurements = [
+                measurement
+                for measurement in result["measurements"]
+                if measurement["error"] is not None
+            ]
+            for measurement in failed_measurements[:3]:
+                print(
+                    f"  Cycle {measurement['cycle']} failed: "
+                    f"{measurement['error']['message']}"
+                )
+            if len(failed_measurements) > 3:
+                print(f"  ... and {len(failed_measurements) - 3} more failures")
             if result["error"] is not None:
                 print(f"  Error: {result['error']['message']}")
 
     run_result = {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": run_id,
         "started_at": started_at,
         "finished_at": _utc_now(),

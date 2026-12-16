@@ -1,3 +1,5 @@
+import math
+import random
 import statistics
 import time
 from pathlib import Path
@@ -20,12 +22,41 @@ def calculate_statistics(measurements: List[float]) -> Dict[str, float]:
     }
 
 
+def _outcome_statistics(
+    measurements: List[float],
+    outcome_count: int,
+) -> Dict[str, Any]:
+    numeric_count = len(measurements)
+    summary: Dict[str, Any] = {
+        "count": outcome_count,
+        "numeric_count": numeric_count,
+        "mean": None,
+        "median": None,
+        "standard_deviation": None,
+        "minimum": None,
+        "maximum": None,
+    }
+    if numeric_count:
+        summary.update(
+            {
+                "mean": statistics.mean(measurements),
+                "median": statistics.median(measurements),
+                "minimum": min(measurements),
+                "maximum": max(measurements),
+            }
+        )
+    if numeric_count >= 2:
+        summary["standard_deviation"] = statistics.stdev(measurements)
+    return summary
+
+
 class AmmeterTestFramework:
     def __init__(
         self,
         config_path: Optional[Union[str, Path]] = None,
     ):
         self.config = load_config(config_path)
+        self._error_random = random.Random()
 
     def run_test(
         self,
@@ -67,12 +98,16 @@ class AmmeterTestFramework:
                 "total_duration_seconds": sampling["total_duration_seconds"],
                 "sampling_frequency_hz": sampling["sampling_frequency_hz"],
                 "collected_count": 0,
+                "attempted_count": 0,
                 "elapsed_seconds": 0.0,
                 "actual_sampling_frequency_hz": None,
             },
             "measurements": [],
             "sample_times_seconds": [],
-            "statistics": None,
+            "statistics": {
+                "passed": _outcome_statistics([], 0),
+                "failed": _outcome_statistics([], 0),
+            },
             "error": None,
         }
 
@@ -123,21 +158,55 @@ class AmmeterTestFramework:
         elapsed = time.monotonic() - started
         result["sampling"]["elapsed_seconds"] = elapsed
         measurements = result["measurements"]
-        result["sampling"]["collected_count"] = len(measurements)
-        if len(measurements) >= 2:
-            result["statistics"] = calculate_statistics(measurements)
-            sample_times = result["sample_times_seconds"]
-            span = sample_times[-1] - sample_times[0]
-            if span > 0:
-                result["sampling"]["actual_sampling_frequency_hz"] = (
-                    len(sample_times) - 1
-                ) / span
-        elif result["error"] is None:
+        result["sampling"]["attempted_count"] = len(measurements)
+        result["sampling"]["collected_count"] = sum(
+            measurement["value"] is not None for measurement in measurements
+        )
+        passed_measurements = [
+            measurement["value"]
+            for measurement in measurements
+            if measurement["status"] == "passed"
+        ]
+        failed_measurements = [
+            measurement["value"]
+            for measurement in measurements
+            if measurement["status"] == "failed"
+            and measurement["value"] is not None
+        ]
+        result["statistics"] = {
+            "passed": _outcome_statistics(
+                passed_measurements,
+                sum(
+                    measurement["status"] == "passed"
+                    for measurement in measurements
+                ),
+            ),
+            "failed": _outcome_statistics(
+                failed_measurements,
+                sum(
+                    measurement["status"] == "failed"
+                    for measurement in measurements
+                ),
+            ),
+        }
+
+        sample_times = result["sample_times_seconds"]
+        span = sample_times[-1] - sample_times[0] if len(sample_times) > 1 else 0
+        if span > 0:
+            result["sampling"]["actual_sampling_frequency_hz"] = (
+                len(sample_times) - 1
+            ) / span
+
+        if len(passed_measurements) < 2:
             result["status"] = "failed"
             result["error"] = {
                 "type": "InsufficientMeasurements",
                 "message": "At least two valid measurements are required",
             }
+        elif any(
+            measurement["status"] == "failed" for measurement in measurements
+        ):
+            result["status"] = "failed"
 
         if mode == "count" and len(measurements) != requested_count:
             result["status"] = "failed"
@@ -160,15 +229,57 @@ class AmmeterTestFramework:
         lower_bound: float,
         upper_bound: float,
     ) -> None:
-        current = request_current_from_ammeter(
-            settings["port"],
-            settings["command"].encode("utf-8"),
-        )
-        if not lower_bound <= current <= upper_bound:
-            raise ValueError(
-                f"Measurement {current} A is outside the configured range "
-                f"{lower_bound}..{upper_bound} A"
+        current = None
+        error = None
+        try:
+            current = request_current_from_ammeter(
+                settings["port"],
+                settings["command"].encode("utf-8"),
             )
+            if (
+                isinstance(current, bool)
+                or not isinstance(current, (int, float))
+                or not math.isfinite(current)
+            ):
+                raise ValueError("Ammeter response must be a finite number")
+            if not lower_bound <= current <= upper_bound:
+                error = {
+                    "type": "ValueError",
+                    "message": (
+                        f"Measurement {current} A is outside the configured range "
+                        f"{lower_bound}..{upper_bound} A"
+                    ),
+                }
+            else:
+                simulation = self.config["testing"].get("error_simulation", {})
+                if (
+                    simulation.get("enabled", False)
+                    and self._error_random.random()
+                    < simulation.get("failure_rate", 0.0)
+                ):
+                    error = {
+                        "type": "SimulatedMeasurementFailure",
+                        "message": (
+                            "Simulated measurement failure "
+                            f"(configured rate: "
+                            f"{simulation['failure_rate']:.0%})"
+                        ),
+                    }
+        except (OSError, ValueError) as exc:
+            error = {
+                "type": type(exc).__name__,
+                "message": str(exc),
+            }
 
-        result["measurements"].append(current)
-        result["sample_times_seconds"].append(time.monotonic() - started)
+        status = "failed" if error is not None else "passed"
+        sample_time = time.monotonic() - started
+        result["measurements"].append(
+            {
+                "cycle": len(result["measurements"]) + 1,
+                "value": current,
+                "status": status,
+                "sample_time_seconds": sample_time,
+                "error": error,
+            }
+        )
+        result["sample_times_seconds"].append(sample_time)

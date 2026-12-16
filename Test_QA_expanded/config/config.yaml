@@ -1,9 +1,12 @@
 testing:
   sampling:
     mode: count
-    measurements_count: 3
+    measurements_count: 50
     total_duration_seconds: null
     sampling_frequency_hz: null
+  error_simulation:
+    enabled: true
+    failure_rate: 0.05
 
 ammeters:
   greenlee:
