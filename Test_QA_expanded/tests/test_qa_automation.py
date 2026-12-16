@@ -200,6 +200,10 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(result["standard_deviation"], 1.0)
         self.assertEqual(result["minimum"], 1.0)
         self.assertEqual(result["maximum"], 3.0)
+        self.assertAlmostEqual(result["coefficient_of_variation_percent"], 50.0)
+        self.assertIsNone(
+            calculate_statistics([-1.0, 1.0])["coefficient_of_variation_percent"]
+        )
         with self.assertRaisesRegex(ValueError, "At least two"):
             calculate_statistics([1.0])
 
@@ -216,6 +220,9 @@ class MeasurementTests(unittest.TestCase):
         self.assertAlmostEqual(passed["standard_deviation"], 0.158113883, places=8)
         self.assertEqual(passed["minimum"], 0.1)
         self.assertEqual(passed["maximum"], 0.5)
+        self.assertAlmostEqual(
+            passed["coefficient_of_variation_percent"], 0.158113883 / 0.3 * 100, places=5
+        )
         self.assertEqual((passed["count"], passed["numeric_count"]), (5, 5))
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
@@ -896,7 +903,9 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertIn("1 standard deviation (passed readings)", report)
         self.assertIn("Moving average of last 5 passed readings", report)
         self.assertNotIn("Baseline projection", report)
-        for heading in ("Attempts", "Passed", "Failed", "Injected", "Std dev"):
+        self.assertIn("coefficient of variation", report)
+        self.assertRegex(report, r"<td>\d+\.\d %</td>")
+        for heading in ("Attempts", "Passed", "Failed", "Injected", "Std dev", "CV"):
             self.assertIn(f"<th>{heading}", report)
         self.assertIn("Readings passed", report)
         self.assertIn("Real failures", report)

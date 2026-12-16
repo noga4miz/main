@@ -11,20 +11,27 @@ from .faults import is_simulated
 from Ammeters.client import request_current_from_ammeter
 
 
-def calculate_statistics(measurements: List[float]) -> Dict[str, float]:
+def calculate_statistics(measurements: List[float]) -> Dict[str, Any]:
     if len(measurements) < 2:
         raise ValueError("At least two measurements are required for statistics")
 
+    mean = statistics.mean(measurements)
+    deviation = statistics.stdev(measurements)
     return {
-        "mean": statistics.mean(measurements),
+        "mean": mean,
         "median": statistics.median(measurements),
-        "standard_deviation": statistics.stdev(measurements),
+        "standard_deviation": deviation,
         "minimum": min(measurements),
         "maximum": max(measurements),
+        # Spread relative to the average: comparable between ammeters whose
+        # currents differ by orders of magnitude. Lower means more consistent.
+        "coefficient_of_variation_percent": (
+            abs(deviation / mean) * 100 if mean else None
+        ),
     }
 
 
-def _outcome_statistics(
+def outcome_statistics(
     measurements: List[float],
     outcome_count: int,
 ) -> Dict[str, Any]:
@@ -37,6 +44,7 @@ def _outcome_statistics(
         "standard_deviation": None,
         "minimum": None,
         "maximum": None,
+        "coefficient_of_variation_percent": None,
     }
     if numeric_count >= 2:
         summary.update(calculate_statistics(measurements))
@@ -73,14 +81,14 @@ def finalize_result(result: Dict[str, Any]) -> Dict[str, Any]:
         and measurement["value"] is not None
     ]
     result["statistics"] = {
-        "passed": _outcome_statistics(
+        "passed": outcome_statistics(
             passed_measurements,
             sum(
                 measurement["status"] == "passed"
                 for measurement in measurements
             ),
         ),
-        "failed": _outcome_statistics(
+        "failed": outcome_statistics(
             failed_measurements,
             sum(
                 measurement["status"] == "failed"
@@ -233,8 +241,8 @@ class AmmeterTestFramework:
             "measurements": [],
             "sample_times_seconds": [],
             "statistics": {
-                "passed": _outcome_statistics([], 0),
-                "failed": _outcome_statistics([], 0),
+                "passed": outcome_statistics([], 0),
+                "failed": outcome_statistics([], 0),
             },
             "error_simulation": {
                 "enabled": False,

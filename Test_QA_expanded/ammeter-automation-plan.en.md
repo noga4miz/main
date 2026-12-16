@@ -44,7 +44,8 @@ manual check.
 
 Optional items in the specification (Bonus): visualization, advanced
 visualization, error simulation, configuration-driven testing, performance
-consistency, relative accuracy. Only the first four are implemented.
+consistency, relative accuracy. All but relative accuracy are implemented;
+that one needs a trusted reference measurement (see the README's assumptions).
 
 ### Verification limits
 
@@ -124,7 +125,7 @@ the test suite passing.
 | T14 | Circuit breaker (`max_consecutive_failures`), so an unresponsive device cannot stall a run. | Done |
 | T15 | Align the report, the JSON edit tool and tests with injected faults (the tool can label an edit as injected or as a real failure). | Done |
 | T16 | README section "Assumptions and requirement ambiguities". | Done |
-| T17 | Consistency metric (coefficient of variation) per device and run: the "performance consistency" bonus. | Open |
+| T17 | Consistency metric (coefficient of variation) per device and run: the "performance consistency" bonus. | Done |
 | T18 | Audit for unused or duplicated code and configuration, make documentation and report text match the final behavior, regenerate the sample results. | Open |
 | T8 | Capacity/load experiment (see below). | Blocked: needs the load and failure definitions |
 

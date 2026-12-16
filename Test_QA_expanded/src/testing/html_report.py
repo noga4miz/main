@@ -14,10 +14,18 @@ except ImportError:  # pragma: no cover - exercised by patching `go`
 
 from .result_store import PROJECT_ROOT, list_runs
 from .faults import is_simulated
+from .test_framework import outcome_statistics
 
 
 AMMETER_ORDER = ("greenlee", "entes", "circutor")
-STATISTIC_KEYS = ("mean", "median", "standard_deviation", "minimum", "maximum")
+STATISTIC_KEYS = (
+    "mean",
+    "median",
+    "standard_deviation",
+    "minimum",
+    "maximum",
+    "coefficient_of_variation_percent",
+)
 MAX_COMPARISON_RUNS = 5
 TREND_WINDOW = 5
 COLORS = {
@@ -179,23 +187,17 @@ def _passed_numeric_records(
 def _summary(records: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     """Counts and statistics of one run's readings for one ammeter."""
     values = [float(record["value"]) for record in _passed_numeric_records(records)]
-    summary: Dict[str, Any] = {
+    return {
         "attempts": len(records),
         "passed": len(values),
         "failed": sum(record["kind"] == "failed" for record in records),
         "simulated": sum(record["kind"] == "simulated" for record in records),
-        **{key: None for key in STATISTIC_KEYS},
+        **{
+            key: value
+            for key, value in outcome_statistics(values, len(values)).items()
+            if key in STATISTIC_KEYS
+        },
     }
-    if values:
-        summary.update(
-            mean=statistics.mean(values),
-            median=statistics.median(values),
-            minimum=min(values),
-            maximum=max(values),
-        )
-    if len(values) >= 2:
-        summary["standard_deviation"] = statistics.stdev(values)
-    return summary
 
 
 def _moving_average(records: Sequence[Dict[str, Any]]) -> Dict[str, List[float]]:
@@ -384,9 +386,13 @@ def _measurement_chart(
 
 
 def _statistics_cells(summary: Dict[str, Any]) -> str:
-    return "".join(
-        f"<td>{escape(_format_number(summary[key]))}</td>" for key in STATISTIC_KEYS
-    )
+    cells = [
+        f"<td>{escape(_format_number(summary[key]))}</td>"
+        for key in STATISTIC_KEYS[:-1]
+    ]
+    cv = summary["coefficient_of_variation_percent"]
+    cells.append(f"<td>{'N/A' if cv is None else f'{cv:.1f} %'}</td>")
+    return "".join(cells)
 
 
 def _run_comparison_table(
@@ -413,6 +419,7 @@ def _run_comparison_table(
         '<div class="table-wrap"><table><thead><tr><th>Run</th>'
         "<th>Attempts</th><th>Passed</th><th>Failed</th><th>Injected</th>"
         "<th>Mean</th><th>Median</th><th>Std dev</th><th>Min</th><th>Max</th>"
+        "<th>CV</th>"
         "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
     )
 
@@ -568,7 +575,7 @@ def render_run_report(
         if result is None:
             summary_rows.append(
                 f"<tr><th scope=\"row\">{escape(ammeter_type.title())}</th>"
-                "<td>Not run</td>" + "<td>0</td>" * 4 + "<td>N/A</td>" * 5 + "</tr>"
+                "<td>Not run</td>" + "<td>0</td>" * 4 + "<td>N/A</td>" * 6 + "</tr>"
             )
             continue
 
@@ -625,7 +632,7 @@ def render_run_report(
         '<div class="table-wrap"><table><thead><tr><th>Device</th>'
         "<th>Status</th><th>Attempts</th><th>Passed</th><th>Failed</th>"
         "<th>Injected</th><th>Mean (A)</th><th>Median (A)</th>"
-        "<th>Std dev (A)</th><th>Min (A)</th><th>Max (A)</th>"
+        "<th>Std dev (A)</th><th>Min (A)</th><th>Max (A)</th><th>CV</th>"
         "</tr></thead><tbody>" + "".join(summary_rows) + "</tbody></table></div>"
     )
     overall = escape(str(run_result.get("status", "unknown")).lower())
@@ -684,6 +691,11 @@ def render_run_report(
               <li>The dashed line is the mean of passed readings and the
                 shaded band is one standard deviation around it: a narrow band
                 means consistent readings.</li>
+              <li><b>CV</b> (coefficient of variation) is the standard
+                deviation as a percentage of the mean. It makes consistency
+                comparable between ammeters whose currents differ by orders of
+                magnitude: the lower, the more consistent. It describes
+                spread, not accuracy.</li>
               <li>The blue line is a moving average of the last
                 {TREND_WINDOW} passed readings (shorter for the first few
                 points). It smooths noise; it does not forecast.</li>

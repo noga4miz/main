@@ -298,7 +298,7 @@ in the code.
 | When does a device or a run pass? | A device passes with at least two valid readings, no real failure and, in count mode, the full count. A run passes if all devices and the unit tests pass. Deliberately injected faults never fail a device. | `finalize_result` |
 | Which readings feed the statistics? | Passed readings only, with the sample standard deviation (n-1). | `_outcome_statistics` |
 | How is "comparison of historical results" shown? | A table of every statistic per run plus a graph overlay of up to five runs. | `analysis.visualization.history_runs_to_compare` |
-| "Relative accuracy" between ammeter types. | Not claimed. Accuracy needs a trusted reference measurement, which the task does not provide. The report offers precision (consistency) instead. | not applicable |
+| "Relative accuracy" between ammeter types. | Not claimed. Accuracy needs a trusted reference measurement, which the task does not provide. The report offers consistency instead: the coefficient of variation (standard deviation as a percentage of the mean) per device and run, which is comparable across ammeters of different scale. | not applicable |
 | Load or capacity testing. | Not in the specification and not implemented; it would first need an agreed load metric and failure criterion. | see the work plan |
 | Supported platforms. | Linux with Python 3.14 was exercised; the code avoids newer syntax and OS-specific calls, but other versions and Windows or macOS were not run. | n/a |
 
