@@ -27,6 +27,7 @@ from src.testing.run_editor import mutate_run
 from src.testing import suite_runner
 from src.testing.test_framework import AmmeterTestFramework, calculate_statistics
 from src.utils.config import load_config, validate_config
+from src.utils.logger import TestLogger
 
 
 def _device_result(config, ammeter_type):
@@ -868,6 +869,64 @@ class RunEditorTests(unittest.TestCase):
                     2,
                 )
             self.assertTrue((Path(directory) / "html" / "latest.html").is_file())
+
+
+class LoggingTests(unittest.TestCase):
+    def test_logger_writes_levels_to_a_file_per_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            logger = TestLogger("run-1", directory)
+            other = TestLogger("run-2", directory)
+            logger.debug("debug line")
+            logger.info("info line")
+            logger.warning("warning line")
+            logger.error("error line")
+            other.info("only in the other run")
+            logger.close()
+            other.close()
+            text = logger.log_path.read_text(encoding="utf-8")
+            self.assertEqual(logger.log_path.parent, Path(directory) / "logs")
+            for level in ("DEBUG", "INFO", "WARNING", "ERROR"):
+                self.assertIn(level, text)
+            self.assertIn("warning line", text)
+            self.assertNotIn("only in the other run", text)
+            self.assertIn(
+                "only in the other run", other.log_path.read_text(encoding="utf-8")
+            )
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_framework_logs_failed_readings_with_their_reason(self, request_current):
+        request_current.side_effect = [0.2, ConnectionError("device unavailable"), 0.4]
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(
+                _write_config(directory, _count_mode_config())
+            )
+            logger = TestLogger("framework", directory)
+            framework.logger = logger
+            framework.run_test("greenlee")
+            logger.close()
+            text = logger.log_path.read_text(encoding="utf-8")
+        self.assertIn("greenlee: sampling started", text)
+        self.assertIn("greenlee cycle 2 failed: ConnectionError: device unavailable", text)
+        self.assertRegex(text, r"WARNING .*cycle 2 failed")
+        self.assertIn("greenlee: failed - 3 attempts, 2 passed, 1 failed", text)
+
+    def test_runner_writes_a_log_and_records_its_name(self):
+        config = _count_mode_config()
+        with tempfile.TemporaryDirectory() as directory:
+            config["result_management"]["output_directory"] = directory
+            framework = SimpleNamespace(
+                config=config,
+                run_test=lambda name: _device_result(config, name),
+            )
+            with patch.object(
+                run_tests, "AmmeterTestFramework", return_value=framework
+            ), patch.object(run_tests, "start_emulators"):
+                with redirect_stdout(io.StringIO()):
+                    result = run_tests.main()
+            log_path = Path(directory) / "logs" / result["log_file"]
+            text = log_path.read_text(encoding="utf-8")
+        self.assertIn(f"Run {result['run_id']} started", text)
+        self.assertIn(f"Run {result['run_id']} finished: passed", text)
 
 
 class TestSuiteReportingTests(unittest.TestCase):

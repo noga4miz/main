@@ -29,6 +29,7 @@ REQUIREMENT_TITLES = {
     "R10": "Minimal dependencies",
     "R15": "Clear, informative result reporting",
     "EH": "Error handling",
+    "LG": "Logging of runs and failures",
     "BX": "Bonus: error simulation",
     "BV": "Bonus: visualization",
 }
@@ -75,6 +76,9 @@ TEST_REQUIREMENTS = {
     "test_run_editor_value_changes_follow_the_range_rule": "EH",
     "test_run_editor_rejects_invalid_requests": "EH",
     "test_report_tool_edits_a_copy_and_rebuilds_the_report": "R8",
+    "test_logger_writes_levels_to_a_file_per_run": "LG",
+    "test_framework_logs_failed_readings_with_their_reason": "LG",
+    "test_runner_writes_a_log_and_records_its_name": "LG",
     "test_suite_results_are_serializable_and_grouped": "R15",
     "test_report_shows_automated_test_results": "R15",
     "test_every_test_is_mapped_to_a_requirement": "R15",

@@ -9,6 +9,7 @@ from src.testing.html_report import generate_report
 from src.testing.result_store import save_run
 from src.testing.suite_runner import run_suite
 from src.testing.test_framework import AmmeterTestFramework
+from src.utils.logger import TestLogger
 
 
 def _utc_now() -> str:
@@ -20,6 +21,25 @@ def main(
     include_test_suite: bool = False,
 ) -> Dict[str, Any]:
     framework = AmmeterTestFramework(config_path)
+    run_id = str(uuid4())
+    logger = TestLogger(
+        run_id, framework.config["result_management"]["output_directory"]
+    )
+    framework.logger = logger
+    try:
+        return _run(framework, config_path, include_test_suite, run_id, logger)
+    finally:
+        logger.close()
+
+
+def _run(
+    framework: Any,
+    config_path: Optional[Union[str, Path]],
+    include_test_suite: bool,
+    run_id: str,
+    logger: TestLogger,
+) -> Dict[str, Any]:
+    logger.info(f"Run {run_id} started; config={config_path or 'config/config.yaml'}")
     test_suite = None
     if include_test_suite:
         test_suite = run_suite()
@@ -28,10 +48,14 @@ def main(
             f"{test_suite['failed']} failed, {test_suite['skipped']} skipped "
             f"(of {test_suite['total']})"
         )
+        logger.info(
+            f"Unit tests: {test_suite['passed']} passed, "
+            f"{test_suite['failed']} failed, {test_suite['skipped']} skipped"
+        )
         for test in test_suite["tests"]:
             if test["status"] == "failed":
                 print(f"  FAILED {test['id']}")
-    run_id = str(uuid4())
+                logger.error(f"Unit test failed: {test['id']}")
     started_at = _utc_now()
     results = {}
     startup_error = None
@@ -43,6 +67,7 @@ def main(
             "type": type(exc).__name__,
             "message": str(exc),
         }
+        logger.error(f"Emulator startup failed: {exc}")
 
     if startup_error is None:
         for ammeter_type in framework.config["ammeters"]:
@@ -101,6 +126,7 @@ def main(
         "configuration": framework.config,
         "ammeters": results,
         "test_suite": test_suite,
+        "log_file": logger.log_path.name,
         "error": startup_error,
     }
     result_path = save_run(
@@ -111,6 +137,8 @@ def main(
         run_result,
         framework.config["result_management"]["output_directory"],
     )
+    logger.info(f"Run {run_id} finished: {run_result['status']}")
+    print(f"Log file: {logger.log_path}")
     print(f"Run ID: {run_id}")
     print(f"JSON results: {result_path}")
     print(f"HTML report: {report_path}")

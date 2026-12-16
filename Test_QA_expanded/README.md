@@ -127,8 +127,17 @@ run:
 ```text
 results/
 ├── json/<run-id>.json
+├── logs/<timestamp>_<run-id>.log
 └── html/latest.html
 ```
+
+Every run also writes a log file, `results/logs/<timestamp>_<run-id>.log`
+(the name is stored in the run's JSON as `log_file` and shown in the report).
+It records the start of the run, each device's sampling plan, every failed
+reading with its error type and reason, each simulated failure, the unit-test
+summary, each device's outcome, and the final run status. The file includes
+`DEBUG` lines with every passed value; the console shows nothing extra. The
+logger is `TestLogger` in `src/utils/logger.py`.
 
 Open `results/html/latest.html` to review the latest run and its charts. Older
 run data remains in the JSON archive; the HTML report itself is not duplicated

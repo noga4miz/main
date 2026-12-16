@@ -1,8 +1,8 @@
 {
   "schema_version": 3,
-  "run_id": "8a64fc0c-dd16-4f25-b41c-21df51677660",
-  "started_at": "2026-12-16T13:23:12.307822Z",
-  "finished_at": "2026-12-16T13:23:19.665948Z",
+  "run_id": "c048ba22-4c11-4353-82ea-365a29db6c1f",
+  "started_at": "2026-12-16T14:47:43.225431Z",
+  "finished_at": "2026-12-16T14:47:50.583779Z",
   "status": "passed",
   "configuration": {
     "testing": {
@@ -74,64 +74,71 @@
         "sampling_frequency_hz": 20,
         "collected_count": 50,
         "attempted_count": 50,
-        "elapsed_seconds": 2.450666775999707,
-        "actual_sampling_frequency_hz": 19.99832688286157
+        "elapsed_seconds": 2.4513554239965742,
+        "actual_sampling_frequency_hz": 19.994240010410227
       },
       "measurements": [
         {
           "cycle": 1,
-          "value": 0.8426071342725464,
+          "value": 0.08677013895033431,
           "status": "passed",
-          "sample_time_seconds": 0.0003931480023311451,
+          "sample_time_seconds": 0.00041645900637377053,
           "error": null
         },
         {
           "cycle": 2,
-          "value": 0.03330657362458208,
+          "value": 0.026302921143165122,
           "status": "passed",
-          "sample_time_seconds": 0.050427927999407984,
+          "sample_time_seconds": 0.05099356299615465,
           "error": null
         },
         {
           "cycle": 3,
-          "value": 0.018015963543014213,
+          "value": 0.7030926242022891,
           "status": "passed",
-          "sample_time_seconds": 0.10062485600064974,
+          "sample_time_seconds": 0.10098762800043914,
           "error": null
         },
         {
           "cycle": 4,
-          "value": 0.06802766525414203,
+          "value": 0.023340295657948918,
           "status": "passed",
-          "sample_time_seconds": 0.15076974099793006,
+          "sample_time_seconds": 0.1509310249966802,
           "error": null
         },
         {
           "cycle": 5,
-          "value": 0.058886696360028454,
+          "value": 0.5814368302448791,
           "status": "passed",
-          "sample_time_seconds": 0.20060406399716157,
+          "sample_time_seconds": 0.2009735140018165,
           "error": null
         },
         {
           "cycle": 6,
-          "value": 0.5242098729661218,
+          "value": 0.12641377253579228,
           "status": "passed",
-          "sample_time_seconds": 0.2513294389937073,
+          "sample_time_seconds": 0.2511023910046788,
           "error": null
         },
         {
           "cycle": 7,
-          "value": 0.03855924894855315,
+          "value": 0.029841596108395152,
           "status": "passed",
-          "sample_time_seconds": 0.3007555579970358,
+          "sample_time_seconds": 0.30078041600063443,
           "error": null
         },
         {
           "cycle": 8,
-          "value": 0.12326787191529431,
+          "value": 1.132760489077817,
+          "status": "passed",
+          "sample_time_seconds": 0.351113583004917,
+          "error": null
+        },
+        {
+          "cycle": 9,
+          "value": 0.12361940589514499,
           "status": "failed",
-          "sample_time_seconds": 0.3508078479935648,
+          "sample_time_seconds": 0.40074322700093035,
           "error": {
             "type": "SimulatedMeasurementFailure",
             "message": "Simulated failure 1 of 3 injected for this ammeter",
@@ -140,101 +147,24 @@
           }
         },
         {
-          "cycle": 9,
-          "value": 0.0744751789472401,
-          "status": "passed",
-          "sample_time_seconds": 0.40065713500371203,
-          "error": null
-        },
-        {
           "cycle": 10,
-          "value": 0.10399953523307738,
+          "value": 0.16647388279260072,
           "status": "passed",
-          "sample_time_seconds": 0.45091920100094285,
+          "sample_time_seconds": 0.4506618760060519,
           "error": null
         },
         {
           "cycle": 11,
-          "value": 0.138452780700705,
+          "value": 0.39121401887345697,
           "status": "passed",
-          "sample_time_seconds": 0.5008253809937742,
+          "sample_time_seconds": 0.5010952489974443,
           "error": null
         },
         {
           "cycle": 12,
-          "value": 0.03028802720827544,
-          "status": "passed",
-          "sample_time_seconds": 0.550660146996961,
-          "error": null
-        },
-        {
-          "cycle": 13,
-          "value": 0.09759055599892097,
-          "status": "passed",
-          "sample_time_seconds": 0.6007600930024637,
-          "error": null
-        },
-        {
-          "cycle": 14,
-          "value": 1.8953058041632291,
-          "status": "passed",
-          "sample_time_seconds": 0.6507171989942435,
-          "error": null
-        },
-        {
-          "cycle": 15,
-          "value": 0.05373050399792502,
-          "status": "passed",
-          "sample_time_seconds": 0.7011399549955968,
-          "error": null
-        },
-        {
-          "cycle": 16,
-          "value": 0.29633895996058535,
-          "status": "passed",
-          "sample_time_seconds": 0.7516041269991547,
-          "error": null
-        },
-        {
-          "cycle": 17,
-          "value": 0.19901462335406792,
-          "status": "passed",
-          "sample_time_seconds": 0.8005033240042394,
-          "error": null
-        },
-        {
-          "cycle": 18,
-          "value": 0.06969211239434878,
-          "status": "passed",
-          "sample_time_seconds": 0.8505936069996096,
-          "error": null
-        },
-        {
-          "cycle": 19,
-          "value": 0.08296094194205385,
-          "status": "passed",
-          "sample_time_seconds": 0.9004871810029726,
-          "error": null
-        },
-        {
-          "cycle": 20,
-          "value": 0.13842006952731642,
-          "status": "passed",
-          "sample_time_seconds": 0.9506698869954562,
-          "error": null
-        },
-        {
-          "cycle": 21,
-          "value": 1.460631467164619,
-          "status": "passed",
-          "sample_time_seconds": 1.0011108699982287,
-          "error": null
-        },
-        {
-          "cycle": 22,
-          "value": 0.15731645266432767,
+          "value": 0.17904343951199925,
           "status": "failed",
-          "sample_time_seconds": 1.0505162780027604,
+          "sample_time_seconds": 0.551306826993823,
           "error": {
             "type": "SimulatedMeasurementFailure",
             "message": "Simulated failure 2 of 3 injected for this ammeter",
@@ -243,185 +173,164 @@
           }
         },
         {
-          "cycle": 23,
-          "value": 0.7296498479924565,
+          "cycle": 13,
+          "value": 0.23980160689900518,
           "status": "passed",
-          "sample_time_seconds": 1.1006513150059618,
+          "sample_time_seconds": 0.6009516619960777,
+          "error": null
+        },
+        {
+          "cycle": 14,
+          "value": 0.07899878788024389,
+          "status": "passed",
+          "sample_time_seconds": 0.6510081900050864,
+          "error": null
+        },
+        {
+          "cycle": 15,
+          "value": 0.03891733635571865,
+          "status": "passed",
+          "sample_time_seconds": 0.7009263270010706,
+          "error": null
+        },
+        {
+          "cycle": 16,
+          "value": 0.3242672876631905,
+          "status": "passed",
+          "sample_time_seconds": 0.75105538200296,
+          "error": null
+        },
+        {
+          "cycle": 17,
+          "value": 0.05126996152621472,
+          "status": "passed",
+          "sample_time_seconds": 0.8011280280043138,
+          "error": null
+        },
+        {
+          "cycle": 18,
+          "value": 0.1080202133451588,
+          "status": "passed",
+          "sample_time_seconds": 0.8508339389954926,
+          "error": null
+        },
+        {
+          "cycle": 19,
+          "value": 0.21624653413585646,
+          "status": "passed",
+          "sample_time_seconds": 0.9009744369977852,
+          "error": null
+        },
+        {
+          "cycle": 20,
+          "value": 0.44182555371086013,
+          "status": "passed",
+          "sample_time_seconds": 0.9510067039955175,
+          "error": null
+        },
+        {
+          "cycle": 21,
+          "value": 0.13421604673954923,
+          "status": "passed",
+          "sample_time_seconds": 1.0010003420029534,
+          "error": null
+        },
+        {
+          "cycle": 22,
+          "value": 0.2100346306488337,
+          "status": "passed",
+          "sample_time_seconds": 1.0511102190066595,
+          "error": null
+        },
+        {
+          "cycle": 23,
+          "value": 0.037457044161779834,
+          "status": "passed",
+          "sample_time_seconds": 1.100805591995595,
           "error": null
         },
         {
           "cycle": 24,
-          "value": 0.11280324363787743,
+          "value": 0.09536439656090331,
           "status": "passed",
-          "sample_time_seconds": 1.1510444750019815,
+          "sample_time_seconds": 1.1509727410011692,
           "error": null
         },
         {
           "cycle": 25,
-          "value": 0.2709926241724271,
+          "value": 0.1461831462413496,
           "status": "passed",
-          "sample_time_seconds": 1.201028783005313,
+          "sample_time_seconds": 1.2008732389949728,
           "error": null
         },
         {
           "cycle": 26,
-          "value": 0.09201201836697374,
+          "value": 0.09699351252031227,
           "status": "passed",
-          "sample_time_seconds": 1.25063910499739,
+          "sample_time_seconds": 1.2508389959984925,
           "error": null
         },
         {
           "cycle": 27,
-          "value": 0.08422884541294703,
+          "value": 0.24847476414923028,
           "status": "passed",
-          "sample_time_seconds": 1.3007575399969937,
+          "sample_time_seconds": 1.3008518679998815,
           "error": null
         },
         {
           "cycle": 28,
-          "value": 0.07421890230746742,
+          "value": 1.1573118926227781,
           "status": "passed",
-          "sample_time_seconds": 1.3511457830027211,
+          "sample_time_seconds": 1.3510096240061102,
           "error": null
         },
         {
           "cycle": 29,
-          "value": 0.02492165168293398,
+          "value": 0.03263144723346439,
           "status": "passed",
-          "sample_time_seconds": 1.4007811210030923,
+          "sample_time_seconds": 1.4008758849959122,
           "error": null
         },
         {
           "cycle": 30,
-          "value": 0.03033732484271638,
+          "value": 0.07172194823311308,
           "status": "passed",
-          "sample_time_seconds": 1.4507107060053386,
+          "sample_time_seconds": 1.4508764649945078,
           "error": null
         },
         {
           "cycle": 31,
-          "value": 0.1855780175691534,
+          "value": 0.048809622612056756,
           "status": "passed",
-          "sample_time_seconds": 1.5005444020061987,
+          "sample_time_seconds": 1.5008261829934781,
           "error": null
         },
         {
           "cycle": 32,
-          "value": 0.07661071081422059,
+          "value": 0.10171391755100216,
           "status": "passed",
-          "sample_time_seconds": 1.5510665619949577,
+          "sample_time_seconds": 1.5507050120068016,
           "error": null
         },
         {
           "cycle": 33,
-          "value": 0.025167002642327962,
+          "value": 0.24701132513444246,
           "status": "passed",
-          "sample_time_seconds": 1.6007271830021637,
+          "sample_time_seconds": 1.6008810289931716,
           "error": null
         },
         {
           "cycle": 34,
-          "value": 0.08217153535489335,
+          "value": 0.2057694735982387,
           "status": "passed",
-          "sample_time_seconds": 1.6508166790008545,
+          "sample_time_seconds": 1.6508680370025104,
           "error": null
         },
         {
           "cycle": 35,
-          "value": 0.363067757187749,
-          "status": "passed",
-          "sample_time_seconds": 1.700616963003995,
-          "error": null
-        },
-        {
-          "cycle": 36,
-          "value": 0.05269102939770041,
-          "status": "passed",
-          "sample_time_seconds": 1.7506094300042605,
-          "error": null
-        },
-        {
-          "cycle": 37,
-          "value": 0.09096201662617474,
-          "status": "passed",
-          "sample_time_seconds": 1.8007282250036951,
-          "error": null
-        },
-        {
-          "cycle": 38,
-          "value": 0.09893375768613226,
-          "status": "passed",
-          "sample_time_seconds": 1.850711428996874,
-          "error": null
-        },
-        {
-          "cycle": 39,
-          "value": 0.050754644743873256,
-          "status": "passed",
-          "sample_time_seconds": 1.9004899830033537,
-          "error": null
-        },
-        {
-          "cycle": 40,
-          "value": 0.12362415835814437,
-          "status": "passed",
-          "sample_time_seconds": 1.9506126129999757,
-          "error": null
-        },
-        {
-          "cycle": 41,
-          "value": 0.08449080854574331,
-          "status": "passed",
-          "sample_time_seconds": 2.0008068589959294,
-          "error": null
-        },
-        {
-          "cycle": 42,
-          "value": 0.08150823187493986,
-          "status": "passed",
-          "sample_time_seconds": 2.0505307629937306,
-          "error": null
-        },
-        {
-          "cycle": 43,
-          "value": 0.06784997140348496,
-          "status": "passed",
-          "sample_time_seconds": 2.10061455599498,
-          "error": null
-        },
-        {
-          "cycle": 44,
-          "value": 0.5470855022162727,
-          "status": "passed",
-          "sample_time_seconds": 2.1505362640018575,
-          "error": null
-        },
-        {
-          "cycle": 45,
-          "value": 0.11106158373394316,
-          "status": "passed",
-          "sample_time_seconds": 2.2005681120062945,
-          "error": null
-        },
-        {
-          "cycle": 46,
-          "value": 0.054516555446934914,
-          "status": "passed",
-          "sample_time_seconds": 2.2505105099990033,
-          "error": null
-        },
-        {
-          "cycle": 47,
-          "value": 0.4533782351135745,
-          "status": "passed",
-          "sample_time_seconds": 2.300639819004573,
-          "error": null
-        },
-        {
-          "cycle": 48,
-          "value": 0.10008033833032415,
+          "value": 0.15010927207396263,
           "status": "failed",
-          "sample_time_seconds": 2.3506628739996813,
+          "sample_time_seconds": 1.7007116599997971,
           "error": {
             "type": "SimulatedMeasurementFailure",
             "message": "Simulated failure 3 of 3 injected for this ammeter",
@@ -430,90 +339,181 @@
           }
         },
         {
-          "cycle": 49,
-          "value": 0.2172732818274726,
+          "cycle": 36,
+          "value": 0.16801281129199058,
           "status": "passed",
-          "sample_time_seconds": 2.400743275997229,
+          "sample_time_seconds": 1.7509357149974676,
+          "error": null
+        },
+        {
+          "cycle": 37,
+          "value": 0.1364323437879695,
+          "status": "passed",
+          "sample_time_seconds": 1.8009051590051968,
+          "error": null
+        },
+        {
+          "cycle": 38,
+          "value": 0.07124778574900976,
+          "status": "passed",
+          "sample_time_seconds": 1.8507810879964381,
+          "error": null
+        },
+        {
+          "cycle": 39,
+          "value": 0.020516836163772593,
+          "status": "passed",
+          "sample_time_seconds": 1.9011193629994523,
+          "error": null
+        },
+        {
+          "cycle": 40,
+          "value": 0.20877488306370579,
+          "status": "passed",
+          "sample_time_seconds": 1.9509541949955747,
+          "error": null
+        },
+        {
+          "cycle": 41,
+          "value": 0.13155681035569955,
+          "status": "passed",
+          "sample_time_seconds": 2.0009233960008714,
+          "error": null
+        },
+        {
+          "cycle": 42,
+          "value": 0.061280534709227494,
+          "status": "passed",
+          "sample_time_seconds": 2.050694913006737,
+          "error": null
+        },
+        {
+          "cycle": 43,
+          "value": 0.08011307861644129,
+          "status": "passed",
+          "sample_time_seconds": 2.100955079004052,
+          "error": null
+        },
+        {
+          "cycle": 44,
+          "value": 0.11019438604008636,
+          "status": "passed",
+          "sample_time_seconds": 2.1511150720034493,
+          "error": null
+        },
+        {
+          "cycle": 45,
+          "value": 0.07823051953564968,
+          "status": "passed",
+          "sample_time_seconds": 2.2007117780012777,
+          "error": null
+        },
+        {
+          "cycle": 46,
+          "value": 0.22367496903296677,
+          "status": "passed",
+          "sample_time_seconds": 2.2507631850021426,
+          "error": null
+        },
+        {
+          "cycle": 47,
+          "value": 0.02831896088294103,
+          "status": "passed",
+          "sample_time_seconds": 2.3010477619973244,
+          "error": null
+        },
+        {
+          "cycle": 48,
+          "value": 0.043777739047625046,
+          "status": "passed",
+          "sample_time_seconds": 2.350989885002491,
+          "error": null
+        },
+        {
+          "cycle": 49,
+          "value": 0.08135828903247094,
+          "status": "passed",
+          "sample_time_seconds": 2.4008117409975966,
           "error": null
         },
         {
           "cycle": 50,
-          "value": 0.45328146251512547,
+          "value": 0.12698095487550004,
           "status": "passed",
-          "sample_time_seconds": 2.4505981219990645,
+          "sample_time_seconds": 2.4511222610017285,
           "error": null
         }
       ],
       "sample_times_seconds": [
-        0.0003931480023311451,
-        0.050427927999407984,
-        0.10062485600064974,
-        0.15076974099793006,
-        0.20060406399716157,
-        0.2513294389937073,
-        0.3007555579970358,
-        0.3508078479935648,
-        0.40065713500371203,
-        0.45091920100094285,
-        0.5008253809937742,
-        0.550660146996961,
-        0.6007600930024637,
-        0.6507171989942435,
-        0.7011399549955968,
-        0.7516041269991547,
-        0.8005033240042394,
-        0.8505936069996096,
-        0.9004871810029726,
-        0.9506698869954562,
-        1.0011108699982287,
-        1.0505162780027604,
-        1.1006513150059618,
-        1.1510444750019815,
-        1.201028783005313,
-        1.25063910499739,
-        1.3007575399969937,
-        1.3511457830027211,
-        1.4007811210030923,
-        1.4507107060053386,
-        1.5005444020061987,
-        1.5510665619949577,
-        1.6007271830021637,
-        1.6508166790008545,
-        1.700616963003995,
-        1.7506094300042605,
-        1.8007282250036951,
-        1.850711428996874,
-        1.9004899830033537,
-        1.9506126129999757,
-        2.0008068589959294,
-        2.0505307629937306,
-        2.10061455599498,
-        2.1505362640018575,
-        2.2005681120062945,
-        2.2505105099990033,
-        2.300639819004573,
-        2.3506628739996813,
-        2.400743275997229,
-        2.4505981219990645
+        0.00041645900637377053,
+        0.05099356299615465,
+        0.10098762800043914,
+        0.1509310249966802,
+        0.2009735140018165,
+        0.2511023910046788,
+        0.30078041600063443,
+        0.351113583004917,
+        0.40074322700093035,
+        0.4506618760060519,
+        0.5010952489974443,
+        0.551306826993823,
+        0.6009516619960777,
+        0.6510081900050864,
+        0.7009263270010706,
+        0.75105538200296,
+        0.8011280280043138,
+        0.8508339389954926,
+        0.9009744369977852,
+        0.9510067039955175,
+        1.0010003420029534,
+        1.0511102190066595,
+        1.100805591995595,
+        1.1509727410011692,
+        1.2008732389949728,
+        1.2508389959984925,
+        1.3008518679998815,
+        1.3510096240061102,
+        1.4008758849959122,
+        1.4508764649945078,
+        1.5008261829934781,
+        1.5507050120068016,
+        1.6008810289931716,
+        1.6508680370025104,
+        1.7007116599997971,
+        1.7509357149974676,
+        1.8009051590051968,
+        1.8507810879964381,
+        1.9011193629994523,
+        1.9509541949955747,
+        2.0009233960008714,
+        2.050694913006737,
+        2.100955079004052,
+        2.1511150720034493,
+        2.2007117780012777,
+        2.2507631850021426,
+        2.3010477619973244,
+        2.350989885002491,
+        2.4008117409975966,
+        2.4511222610017285
       ],
       "statistics": {
         "passed": {
           "count": 47,
           "numeric_count": 47,
-          "mean": 0.23114222206457474,
-          "median": 0.09096201662617474,
-          "standard_deviation": 0.36320264677311614,
-          "minimum": 0.018015963543014213,
-          "maximum": 1.8953058041632291
+          "mean": 0.19513101960202206,
+          "median": 0.11019438604008636,
+          "standard_deviation": 0.2468507109659906,
+          "minimum": 0.020516836163772593,
+          "maximum": 1.1573118926227781
         },
         "failed": {
           "count": 3,
           "numeric_count": 3,
-          "mean": 0.12688822096998204,
-          "median": 0.12326787191529431,
-          "standard_deviation": 0.028789293000560375,
-          "minimum": 0.10008033833032415,
-          "maximum": 0.15731645266432767
+          "mean": 0.15092403916036895,
+          "median": 0.15010927207396263,
+          "standard_deviation": 0.027720998532599184,
+          "minimum": 0.12361940589514499,
+          "maximum": 0.17904343951199925
         }
       },
       "error_simulation": {
@@ -533,22 +533,120 @@
         "sampling_frequency_hz": 20,
         "collected_count": 50,
         "attempted_count": 50,
-        "elapsed_seconds": 2.4523540689988295,
-        "actual_sampling_frequency_hz": 19.985566383140277
+        "elapsed_seconds": 2.4514225580060156,
+        "actual_sampling_frequency_hz": 19.994255674818348
       },
       "measurements": [
         {
           "cycle": 1,
-          "value": 85.08766650269595,
+          "value": 27.486913438771055,
           "status": "passed",
-          "sample_time_seconds": 0.0003851489891530946,
+          "sample_time_seconds": 0.0005314709997037426,
           "error": null
         },
         {
           "cycle": 2,
-          "value": 74.11525051692782,
+          "value": 173.20108650953006,
+          "status": "passed",
+          "sample_time_seconds": 0.05097314200247638,
+          "error": null
+        },
+        {
+          "cycle": 3,
+          "value": 84.44911296786401,
+          "status": "passed",
+          "sample_time_seconds": 0.10064193900325336,
+          "error": null
+        },
+        {
+          "cycle": 4,
+          "value": 119.43066110782205,
+          "status": "passed",
+          "sample_time_seconds": 0.15086831100052223,
+          "error": null
+        },
+        {
+          "cycle": 5,
+          "value": 85.96446883033835,
+          "status": "passed",
+          "sample_time_seconds": 0.2009102960000746,
+          "error": null
+        },
+        {
+          "cycle": 6,
+          "value": 10.679947861655407,
+          "status": "passed",
+          "sample_time_seconds": 0.2520658120047301,
+          "error": null
+        },
+        {
+          "cycle": 7,
+          "value": 143.48516035450547,
+          "status": "passed",
+          "sample_time_seconds": 0.30177877300593536,
+          "error": null
+        },
+        {
+          "cycle": 8,
+          "value": 21.62945268708996,
+          "status": "passed",
+          "sample_time_seconds": 0.3514418420090806,
+          "error": null
+        },
+        {
+          "cycle": 9,
+          "value": 56.76803870924901,
+          "status": "passed",
+          "sample_time_seconds": 0.4016257780021988,
+          "error": null
+        },
+        {
+          "cycle": 10,
+          "value": 23.653943408331937,
+          "status": "passed",
+          "sample_time_seconds": 0.45178135701280553,
+          "error": null
+        },
+        {
+          "cycle": 11,
+          "value": 130.95019735050596,
+          "status": "passed",
+          "sample_time_seconds": 0.5015709350118414,
+          "error": null
+        },
+        {
+          "cycle": 12,
+          "value": 116.93587823303972,
+          "status": "passed",
+          "sample_time_seconds": 0.5518619590002345,
+          "error": null
+        },
+        {
+          "cycle": 13,
+          "value": 33.236605090069574,
+          "status": "passed",
+          "sample_time_seconds": 0.6013121139985742,
+          "error": null
+        },
+        {
+          "cycle": 14,
+          "value": 41.561749061796306,
+          "status": "passed",
+          "sample_time_seconds": 0.6517269110045163,
+          "error": null
+        },
+        {
+          "cycle": 15,
+          "value": 106.11095686478151,
+          "status": "passed",
+          "sample_time_seconds": 0.7021544050076045,
+          "error": null
+        },
+        {
+          "cycle": 16,
+          "value": 53.1615916812897,
           "status": "failed",
-          "sample_time_seconds": 0.051204264993430115,
+          "sample_time_seconds": 0.7512976880097995,
           "error": {
             "type": "SimulatedMeasurementFailure",
             "message": "Simulated failure 1 of 3 injected for this ammeter",
@@ -557,157 +655,185 @@
           }
         },
         {
-          "cycle": 3,
-          "value": 25.518549288728202,
-          "status": "passed",
-          "sample_time_seconds": 0.10056790499947965,
-          "error": null
-        },
-        {
-          "cycle": 4,
-          "value": 21.26522331707403,
-          "status": "passed",
-          "sample_time_seconds": 0.15068188999430276,
-          "error": null
-        },
-        {
-          "cycle": 5,
-          "value": 14.871275705327601,
-          "status": "passed",
-          "sample_time_seconds": 0.2006063729932066,
-          "error": null
-        },
-        {
-          "cycle": 6,
-          "value": 161.97527227597817,
-          "status": "passed",
-          "sample_time_seconds": 0.25127304598572664,
-          "error": null
-        },
-        {
-          "cycle": 7,
-          "value": 166.0894114671301,
-          "status": "passed",
-          "sample_time_seconds": 0.3010699709993787,
-          "error": null
-        },
-        {
-          "cycle": 8,
-          "value": 9.903888182828387,
-          "status": "passed",
-          "sample_time_seconds": 0.35147843399317935,
-          "error": null
-        },
-        {
-          "cycle": 9,
-          "value": 65.97166650460662,
-          "status": "passed",
-          "sample_time_seconds": 0.4019448029866908,
-          "error": null
-        },
-        {
-          "cycle": 10,
-          "value": 20.712494805232865,
-          "status": "passed",
-          "sample_time_seconds": 0.4511551259929547,
-          "error": null
-        },
-        {
-          "cycle": 11,
-          "value": 48.01932758430014,
-          "status": "passed",
-          "sample_time_seconds": 0.5010768779902719,
-          "error": null
-        },
-        {
-          "cycle": 12,
-          "value": 99.91349912681308,
-          "status": "passed",
-          "sample_time_seconds": 0.5507088199956343,
-          "error": null
-        },
-        {
-          "cycle": 13,
-          "value": 128.40410909342026,
-          "status": "passed",
-          "sample_time_seconds": 0.6009870469861198,
-          "error": null
-        },
-        {
-          "cycle": 14,
-          "value": 125.2340121455641,
-          "status": "passed",
-          "sample_time_seconds": 0.6511593039904255,
-          "error": null
-        },
-        {
-          "cycle": 15,
-          "value": 91.69180202783382,
-          "status": "passed",
-          "sample_time_seconds": 0.7018885719880927,
-          "error": null
-        },
-        {
-          "cycle": 16,
-          "value": 64.55188982922647,
-          "status": "passed",
-          "sample_time_seconds": 0.7511014849878848,
-          "error": null
-        },
-        {
           "cycle": 17,
-          "value": 30.89394998960605,
+          "value": 98.34082609457703,
           "status": "passed",
-          "sample_time_seconds": 0.800679168998613,
+          "sample_time_seconds": 0.8023381680104649,
           "error": null
         },
         {
           "cycle": 18,
-          "value": 58.233163458996486,
+          "value": 87.50779043972422,
           "status": "passed",
-          "sample_time_seconds": 0.8509619929973269,
+          "sample_time_seconds": 0.8520736630016472,
           "error": null
         },
         {
           "cycle": 19,
-          "value": 84.38536253075061,
+          "value": 45.71392447102951,
           "status": "passed",
-          "sample_time_seconds": 0.9007956309942529,
+          "sample_time_seconds": 0.9009344770020107,
           "error": null
         },
         {
           "cycle": 20,
-          "value": 96.22406321707498,
+          "value": 18.27507110426532,
           "status": "passed",
-          "sample_time_seconds": 0.9515404949925141,
+          "sample_time_seconds": 0.9524451450124616,
           "error": null
         },
         {
           "cycle": 21,
-          "value": 24.810630061269325,
+          "value": 184.18013751102632,
           "status": "passed",
-          "sample_time_seconds": 1.0009718109940877,
+          "sample_time_seconds": 1.001922502007801,
           "error": null
         },
         {
           "cycle": 22,
-          "value": 87.35139323556587,
+          "value": 115.92043365327174,
           "status": "passed",
-          "sample_time_seconds": 1.0510981249972247,
+          "sample_time_seconds": 1.0520443960122066,
           "error": null
         },
         {
           "cycle": 23,
-          "value": 144.9153565642259,
+          "value": 109.62015060995832,
           "status": "passed",
-          "sample_time_seconds": 1.1011436639964813,
+          "sample_time_seconds": 1.101374860998476,
           "error": null
         },
         {
           "cycle": 24,
-          "value": 38.754621677435345,
+          "value": 11.179354563962823,
+          "status": "passed",
+          "sample_time_seconds": 1.1520962830109056,
+          "error": null
+        },
+        {
+          "cycle": 25,
+          "value": 132.05728463566606,
+          "status": "passed",
+          "sample_time_seconds": 1.2007840430014767,
+          "error": null
+        },
+        {
+          "cycle": 26,
+          "value": 146.57880138746205,
+          "status": "passed",
+          "sample_time_seconds": 1.2523990240006242,
+          "error": null
+        },
+        {
+          "cycle": 27,
+          "value": 177.04320267031702,
+          "status": "passed",
+          "sample_time_seconds": 1.3013168050092645,
+          "error": null
+        },
+        {
+          "cycle": 28,
+          "value": 33.75732365142621,
+          "status": "passed",
+          "sample_time_seconds": 1.352141011011554,
+          "error": null
+        },
+        {
+          "cycle": 29,
+          "value": 75.53517045213884,
+          "status": "passed",
+          "sample_time_seconds": 1.4016445480083348,
+          "error": null
+        },
+        {
+          "cycle": 30,
+          "value": 39.72452532856038,
+          "status": "passed",
+          "sample_time_seconds": 1.4521580639993772,
+          "error": null
+        },
+        {
+          "cycle": 31,
+          "value": 83.3278853893107,
+          "status": "passed",
+          "sample_time_seconds": 1.5014221040037228,
+          "error": null
+        },
+        {
+          "cycle": 32,
+          "value": 161.49595880513837,
+          "status": "passed",
+          "sample_time_seconds": 1.5520283689984353,
+          "error": null
+        },
+        {
+          "cycle": 33,
+          "value": 46.67793009112908,
+          "status": "passed",
+          "sample_time_seconds": 1.60192729200935,
+          "error": null
+        },
+        {
+          "cycle": 34,
+          "value": 46.10915840296393,
+          "status": "passed",
+          "sample_time_seconds": 1.6514852830005111,
+          "error": null
+        },
+        {
+          "cycle": 35,
+          "value": 48.81464002202278,
+          "status": "passed",
+          "sample_time_seconds": 1.7019269060110673,
+          "error": null
+        },
+        {
+          "cycle": 36,
+          "value": 80.3745999364013,
+          "status": "passed",
+          "sample_time_seconds": 1.7512780800025212,
+          "error": null
+        },
+        {
+          "cycle": 37,
+          "value": 123.65574908874493,
+          "status": "passed",
+          "sample_time_seconds": 1.8012388839997584,
+          "error": null
+        },
+        {
+          "cycle": 38,
+          "value": 46.770351193775035,
+          "status": "passed",
+          "sample_time_seconds": 1.8517521260073408,
+          "error": null
+        },
+        {
+          "cycle": 39,
+          "value": 121.23192563217373,
+          "status": "passed",
+          "sample_time_seconds": 1.901449909011717,
+          "error": null
+        },
+        {
+          "cycle": 40,
+          "value": 105.06736461221114,
+          "status": "passed",
+          "sample_time_seconds": 1.9519208550045732,
+          "error": null
+        },
+        {
+          "cycle": 41,
+          "value": 52.56564924100605,
+          "status": "passed",
+          "sample_time_seconds": 2.0010895970044658,
+          "error": null
+        },
+        {
+          "cycle": 42,
+          "value": 21.413376302223018,
           "status": "failed",
-          "sample_time_seconds": 1.15189538798586,
+          "sample_time_seconds": 2.0517067620094167,
           "error": {
             "type": "SimulatedMeasurementFailure",
             "message": "Simulated failure 2 of 3 injected for this ammeter",
@@ -716,150 +842,10 @@
           }
         },
         {
-          "cycle": 25,
-          "value": 183.71598585044998,
-          "status": "passed",
-          "sample_time_seconds": 1.2014106129936408,
-          "error": null
-        },
-        {
-          "cycle": 26,
-          "value": 106.49956318964117,
-          "status": "passed",
-          "sample_time_seconds": 1.2512689379946096,
-          "error": null
-        },
-        {
-          "cycle": 27,
-          "value": 19.586008291780228,
-          "status": "passed",
-          "sample_time_seconds": 1.3007195760001196,
-          "error": null
-        },
-        {
-          "cycle": 28,
-          "value": 142.30177328046733,
-          "status": "passed",
-          "sample_time_seconds": 1.3515055649913847,
-          "error": null
-        },
-        {
-          "cycle": 29,
-          "value": 12.010336220883861,
-          "status": "passed",
-          "sample_time_seconds": 1.4015346449887147,
-          "error": null
-        },
-        {
-          "cycle": 30,
-          "value": 74.5032215805579,
-          "status": "passed",
-          "sample_time_seconds": 1.4510384069872089,
-          "error": null
-        },
-        {
-          "cycle": 31,
-          "value": 27.836852349380692,
-          "status": "passed",
-          "sample_time_seconds": 1.5011486489966046,
-          "error": null
-        },
-        {
-          "cycle": 32,
-          "value": 19.37099636721942,
-          "status": "passed",
-          "sample_time_seconds": 1.5510133319912711,
-          "error": null
-        },
-        {
-          "cycle": 33,
-          "value": 77.83351380600213,
-          "status": "passed",
-          "sample_time_seconds": 1.6011974249995546,
-          "error": null
-        },
-        {
-          "cycle": 34,
-          "value": 98.36215727846569,
-          "status": "passed",
-          "sample_time_seconds": 1.6507552519906312,
-          "error": null
-        },
-        {
-          "cycle": 35,
-          "value": 24.803797636690742,
-          "status": "passed",
-          "sample_time_seconds": 1.70110066999041,
-          "error": null
-        },
-        {
-          "cycle": 36,
-          "value": 119.7575034722676,
-          "status": "passed",
-          "sample_time_seconds": 1.7510592759936117,
-          "error": null
-        },
-        {
-          "cycle": 37,
-          "value": 116.34624785696782,
-          "status": "passed",
-          "sample_time_seconds": 1.8007455939950887,
-          "error": null
-        },
-        {
-          "cycle": 38,
-          "value": 65.3546702462323,
-          "status": "passed",
-          "sample_time_seconds": 1.8505840489960974,
-          "error": null
-        },
-        {
-          "cycle": 39,
-          "value": 49.03355310136389,
-          "status": "passed",
-          "sample_time_seconds": 1.9006062029948225,
-          "error": null
-        },
-        {
-          "cycle": 40,
-          "value": 105.51165772791215,
-          "status": "passed",
-          "sample_time_seconds": 1.9509855559881544,
-          "error": null
-        },
-        {
-          "cycle": 41,
-          "value": 109.64997839229338,
-          "status": "passed",
-          "sample_time_seconds": 2.0010208989988314,
-          "error": null
-        },
-        {
-          "cycle": 42,
-          "value": 57.74776117310346,
-          "status": "passed",
-          "sample_time_seconds": 2.0508948659989983,
-          "error": null
-        },
-        {
           "cycle": 43,
-          "value": 64.36392274203796,
-          "status": "passed",
-          "sample_time_seconds": 2.1010487219900824,
-          "error": null
-        },
-        {
-          "cycle": 44,
-          "value": 67.90388214338199,
-          "status": "passed",
-          "sample_time_seconds": 2.151343736986746,
-          "error": null
-        },
-        {
-          "cycle": 45,
-          "value": 100.81253400915756,
+          "value": 10.309837564014929,
           "status": "failed",
-          "sample_time_seconds": 2.201073729986092,
+          "sample_time_seconds": 2.102197962012724,
           "error": {
             "type": "SimulatedMeasurementFailure",
             "message": "Simulated failure 3 of 3 injected for this ammeter",
@@ -868,111 +854,125 @@
           }
         },
         {
-          "cycle": 46,
-          "value": 29.593378979123795,
+          "cycle": 44,
+          "value": 33.29736493642133,
           "status": "passed",
-          "sample_time_seconds": 2.2511854839976877,
+          "sample_time_seconds": 2.151236688005156,
+          "error": null
+        },
+        {
+          "cycle": 45,
+          "value": 138.26721178473912,
+          "status": "passed",
+          "sample_time_seconds": 2.200777113001095,
+          "error": null
+        },
+        {
+          "cycle": 46,
+          "value": 5.284285658069262,
+          "status": "passed",
+          "sample_time_seconds": 2.2506511300016427,
           "error": null
         },
         {
           "cycle": 47,
-          "value": 17.475790751689836,
+          "value": 23.613611341767413,
           "status": "passed",
-          "sample_time_seconds": 2.300922903988976,
+          "sample_time_seconds": 2.301095147005981,
           "error": null
         },
         {
           "cycle": 48,
-          "value": 59.05007093194937,
+          "value": 51.5725531767803,
           "status": "passed",
-          "sample_time_seconds": 2.351004030992044,
+          "sample_time_seconds": 2.352584357999149,
           "error": null
         },
         {
           "cycle": 49,
-          "value": 52.27730987919852,
+          "value": 11.09306299365141,
           "status": "passed",
-          "sample_time_seconds": 2.4007450489880284,
+          "sample_time_seconds": 2.402149461006047,
           "error": null
         },
         {
           "cycle": 50,
-          "value": 36.964651284687285,
+          "value": 57.8439654728006,
           "status": "passed",
-          "sample_time_seconds": 2.452154543992947,
+          "sample_time_seconds": 2.4512353530008113,
           "error": null
         }
       ],
       "sample_times_seconds": [
-        0.0003851489891530946,
-        0.051204264993430115,
-        0.10056790499947965,
-        0.15068188999430276,
-        0.2006063729932066,
-        0.25127304598572664,
-        0.3010699709993787,
-        0.35147843399317935,
-        0.4019448029866908,
-        0.4511551259929547,
-        0.5010768779902719,
-        0.5507088199956343,
-        0.6009870469861198,
-        0.6511593039904255,
-        0.7018885719880927,
-        0.7511014849878848,
-        0.800679168998613,
-        0.8509619929973269,
-        0.9007956309942529,
-        0.9515404949925141,
-        1.0009718109940877,
-        1.0510981249972247,
-        1.1011436639964813,
-        1.15189538798586,
-        1.2014106129936408,
-        1.2512689379946096,
-        1.3007195760001196,
-        1.3515055649913847,
-        1.4015346449887147,
-        1.4510384069872089,
-        1.5011486489966046,
-        1.5510133319912711,
-        1.6011974249995546,
-        1.6507552519906312,
-        1.70110066999041,
-        1.7510592759936117,
-        1.8007455939950887,
-        1.8505840489960974,
-        1.9006062029948225,
-        1.9509855559881544,
-        2.0010208989988314,
-        2.0508948659989983,
-        2.1010487219900824,
-        2.151343736986746,
-        2.201073729986092,
-        2.2511854839976877,
-        2.300922903988976,
-        2.351004030992044,
-        2.4007450489880284,
-        2.452154543992947
+        0.0005314709997037426,
+        0.05097314200247638,
+        0.10064193900325336,
+        0.15086831100052223,
+        0.2009102960000746,
+        0.2520658120047301,
+        0.30177877300593536,
+        0.3514418420090806,
+        0.4016257780021988,
+        0.45178135701280553,
+        0.5015709350118414,
+        0.5518619590002345,
+        0.6013121139985742,
+        0.6517269110045163,
+        0.7021544050076045,
+        0.7512976880097995,
+        0.8023381680104649,
+        0.8520736630016472,
+        0.9009344770020107,
+        0.9524451450124616,
+        1.001922502007801,
+        1.0520443960122066,
+        1.101374860998476,
+        1.1520962830109056,
+        1.2007840430014767,
+        1.2523990240006242,
+        1.3013168050092645,
+        1.352141011011554,
+        1.4016445480083348,
+        1.4521580639993772,
+        1.5014221040037228,
+        1.5520283689984353,
+        1.60192729200935,
+        1.6514852830005111,
+        1.7019269060110673,
+        1.7512780800025212,
+        1.8012388839997584,
+        1.8517521260073408,
+        1.901449909011717,
+        1.9519208550045732,
+        2.0010895970044658,
+        2.0517067620094167,
+        2.102197962012724,
+        2.151236688005156,
+        2.200777113001095,
+        2.2506511300016427,
+        2.301095147005981,
+        2.352584357999149,
+        2.402149461006047,
+        2.4512353530008113
       ],
       "statistics": {
         "passed": {
           "count": 47,
           "numeric_count": 47,
-          "mean": 72.2101827967659,
-          "median": 65.3546702462323,
-          "standard_deviation": 45.84589116188231,
-          "minimum": 9.903888182828387,
-          "maximum": 183.71598585044998
+          "mean": 78.46896674101792,
+          "median": 75.53517045213884,
+          "standard_deviation": 50.44250019035486,
+          "minimum": 5.284285658069262,
+          "maximum": 184.18013751102632
         },
         "failed": {
           "count": 3,
           "numeric_count": 3,
-          "mean": 71.22746873450691,
-          "median": 74.11525051692782,
-          "standard_deviation": 31.12957730937077,
-          "minimum": 38.754621677435345,
-          "maximum": 100.81253400915756
+          "mean": 28.294935182509214,
+          "median": 21.413376302223018,
+          "standard_deviation": 22.239269259554778,
+          "minimum": 10.309837564014929,
+          "maximum": 53.1615916812897
         }
       },
       "error_simulation": {
@@ -992,15 +992,120 @@
         "sampling_frequency_hz": 20,
         "collected_count": 50,
         "attempted_count": 50,
-        "elapsed_seconds": 2.451556492000236,
-        "actual_sampling_frequency_hz": 19.997750546916784
+        "elapsed_seconds": 2.451968188994215,
+        "actual_sampling_frequency_hz": 19.993592225090566
       },
       "measurements": [
         {
           "cycle": 1,
-          "value": 0.014053059381246671,
+          "value": 0.02881254391162901,
+          "status": "passed",
+          "sample_time_seconds": 0.000832033998449333,
+          "error": null
+        },
+        {
+          "cycle": 2,
+          "value": 0.02102810577925036,
+          "status": "passed",
+          "sample_time_seconds": 0.05147875599504914,
+          "error": null
+        },
+        {
+          "cycle": 3,
+          "value": 0.019809654588190506,
+          "status": "passed",
+          "sample_time_seconds": 0.10147505300119519,
+          "error": null
+        },
+        {
+          "cycle": 4,
+          "value": 0.00925679151032525,
+          "status": "passed",
+          "sample_time_seconds": 0.15141507299267687,
+          "error": null
+        },
+        {
+          "cycle": 5,
+          "value": 0.010943018216520752,
+          "status": "passed",
+          "sample_time_seconds": 0.20203026899253018,
+          "error": null
+        },
+        {
+          "cycle": 6,
+          "value": 0.04501539886874913,
+          "status": "passed",
+          "sample_time_seconds": 0.2511269989918219,
+          "error": null
+        },
+        {
+          "cycle": 7,
+          "value": 0.045261604156556286,
+          "status": "passed",
+          "sample_time_seconds": 0.30123882098996546,
+          "error": null
+        },
+        {
+          "cycle": 8,
+          "value": 0.0068148903518529,
+          "status": "passed",
+          "sample_time_seconds": 0.351799588999711,
+          "error": null
+        },
+        {
+          "cycle": 9,
+          "value": 0.043775704528299146,
+          "status": "passed",
+          "sample_time_seconds": 0.4022197439917363,
+          "error": null
+        },
+        {
+          "cycle": 10,
+          "value": 0.045354355680502494,
+          "status": "passed",
+          "sample_time_seconds": 0.45114940899657086,
+          "error": null
+        },
+        {
+          "cycle": 11,
+          "value": 0.053949253125778474,
+          "status": "passed",
+          "sample_time_seconds": 0.5019096889882348,
+          "error": null
+        },
+        {
+          "cycle": 12,
+          "value": 0.014391865716070934,
+          "status": "passed",
+          "sample_time_seconds": 0.5514481610007351,
+          "error": null
+        },
+        {
+          "cycle": 13,
+          "value": 0.0389984616925919,
+          "status": "passed",
+          "sample_time_seconds": 0.6008737730007851,
+          "error": null
+        },
+        {
+          "cycle": 14,
+          "value": 0.012385187187372493,
+          "status": "passed",
+          "sample_time_seconds": 0.651700679998612,
+          "error": null
+        },
+        {
+          "cycle": 15,
+          "value": 0.010140157643928858,
+          "status": "passed",
+          "sample_time_seconds": 0.701651903000311,
+          "error": null
+        },
+        {
+          "cycle": 16,
+          "value": 0.04846707426468408,
           "status": "failed",
-          "sample_time_seconds": 0.001196423007058911,
+          "sample_time_seconds": 0.7509416559914825,
           "error": {
             "type": "SimulatedMeasurementFailure",
             "message": "Simulated failure 1 of 3 injected for this ammeter",
@@ -1009,66 +1114,87 @@
           }
         },
         {
-          "cycle": 2,
-          "value": 0.03214624077533768,
+          "cycle": 17,
+          "value": 0.024447704169846124,
           "status": "passed",
-          "sample_time_seconds": 0.051018005004152656,
+          "sample_time_seconds": 0.8010214309906587,
           "error": null
         },
         {
-          "cycle": 3,
-          "value": 0.008672708209102462,
+          "cycle": 18,
+          "value": 0.016503791358492854,
           "status": "passed",
-          "sample_time_seconds": 0.10218477599846665,
+          "sample_time_seconds": 0.8519840919907438,
           "error": null
         },
         {
-          "cycle": 4,
-          "value": 0.030333259252555447,
+          "cycle": 19,
+          "value": 0.021185096231197183,
           "status": "passed",
-          "sample_time_seconds": 0.15088008799648378,
+          "sample_time_seconds": 0.9014824219921138,
           "error": null
         },
         {
-          "cycle": 5,
-          "value": 0.03618677686641672,
+          "cycle": 20,
+          "value": 0.014767772179605815,
           "status": "passed",
-          "sample_time_seconds": 0.2018992689991137,
+          "sample_time_seconds": 0.9516270820022328,
           "error": null
         },
         {
-          "cycle": 6,
-          "value": 0.01528667122417282,
+          "cycle": 21,
+          "value": 0.03933445692533762,
           "status": "passed",
-          "sample_time_seconds": 0.2514085910079302,
+          "sample_time_seconds": 1.0017019689985318,
           "error": null
         },
         {
-          "cycle": 7,
-          "value": 0.023616400910814864,
+          "cycle": 22,
+          "value": 0.04135807168795656,
           "status": "passed",
-          "sample_time_seconds": 0.30099243999575265,
+          "sample_time_seconds": 1.0523744999954943,
           "error": null
         },
         {
-          "cycle": 8,
-          "value": 0.01725782653646732,
+          "cycle": 23,
+          "value": 0.04038907889934454,
           "status": "passed",
-          "sample_time_seconds": 0.35128774400800467,
+          "sample_time_seconds": 1.1018386369978543,
           "error": null
         },
         {
-          "cycle": 9,
-          "value": 0.03032436029917591,
+          "cycle": 24,
+          "value": 0.014873125265271623,
           "status": "passed",
-          "sample_time_seconds": 0.40121026200358756,
+          "sample_time_seconds": 1.151492684992263,
           "error": null
         },
         {
-          "cycle": 10,
-          "value": 0.04462844909484773,
+          "cycle": 25,
+          "value": 0.03397840287419579,
+          "status": "passed",
+          "sample_time_seconds": 1.2020739879953908,
+          "error": null
+        },
+        {
+          "cycle": 26,
+          "value": 0.023385163033287037,
+          "status": "passed",
+          "sample_time_seconds": 1.251463424996473,
+          "error": null
+        },
+        {
+          "cycle": 27,
+          "value": 0.018004902796184462,
+          "status": "passed",
+          "sample_time_seconds": 1.3012014709966024,
+          "error": null
+        },
+        {
+          "cycle": 28,
+          "value": 0.020953681948076112,
           "status": "failed",
-          "sample_time_seconds": 0.45129736300441436,
+          "sample_time_seconds": 1.3512573659972986,
           "error": {
             "type": "SimulatedMeasurementFailure",
             "message": "Simulated failure 2 of 3 injected for this ammeter",
@@ -1077,136 +1203,59 @@
           }
         },
         {
-          "cycle": 11,
-          "value": 0.040128773931788916,
-          "status": "passed",
-          "sample_time_seconds": 0.501138808001997,
-          "error": null
-        },
-        {
-          "cycle": 12,
-          "value": 0.037330533212287756,
-          "status": "passed",
-          "sample_time_seconds": 0.5510961630061502,
-          "error": null
-        },
-        {
-          "cycle": 13,
-          "value": 0.0207806856124401,
-          "status": "passed",
-          "sample_time_seconds": 0.6010769800050184,
-          "error": null
-        },
-        {
-          "cycle": 14,
-          "value": 0.021843942166585747,
-          "status": "passed",
-          "sample_time_seconds": 0.6509305960062193,
-          "error": null
-        },
-        {
-          "cycle": 15,
-          "value": 0.05202981536595995,
-          "status": "passed",
-          "sample_time_seconds": 0.7016318310052156,
-          "error": null
-        },
-        {
-          "cycle": 16,
-          "value": 0.044295621539146166,
-          "status": "passed",
-          "sample_time_seconds": 0.7509673220047262,
-          "error": null
-        },
-        {
-          "cycle": 17,
-          "value": 0.036685203995960085,
-          "status": "passed",
-          "sample_time_seconds": 0.8012721630075248,
-          "error": null
-        },
-        {
-          "cycle": 18,
-          "value": 0.036907837679331416,
-          "status": "passed",
-          "sample_time_seconds": 0.8513024569983827,
-          "error": null
-        },
-        {
-          "cycle": 19,
-          "value": 0.04229697620022751,
-          "status": "passed",
-          "sample_time_seconds": 0.9017956540046725,
-          "error": null
-        },
-        {
-          "cycle": 20,
-          "value": 0.01501836550355985,
-          "status": "passed",
-          "sample_time_seconds": 0.9513707879959838,
-          "error": null
-        },
-        {
-          "cycle": 21,
-          "value": 0.03280080147951718,
-          "status": "passed",
-          "sample_time_seconds": 1.0017856440099422,
-          "error": null
-        },
-        {
-          "cycle": 22,
-          "value": 0.036600298989274596,
-          "status": "passed",
-          "sample_time_seconds": 1.0513559760001954,
-          "error": null
-        },
-        {
-          "cycle": 23,
-          "value": 0.00601581051956941,
-          "status": "passed",
-          "sample_time_seconds": 1.1009616710070986,
-          "error": null
-        },
-        {
-          "cycle": 24,
-          "value": 0.011907775857105181,
-          "status": "passed",
-          "sample_time_seconds": 1.1508243630087236,
-          "error": null
-        },
-        {
-          "cycle": 25,
-          "value": 0.0313836870162338,
-          "status": "passed",
-          "sample_time_seconds": 1.2017031370050972,
-          "error": null
-        },
-        {
-          "cycle": 26,
-          "value": 0.005489739613327334,
-          "status": "passed",
-          "sample_time_seconds": 1.252041856001597,
-          "error": null
-        },
-        {
-          "cycle": 27,
-          "value": 0.03660202054108491,
-          "status": "passed",
-          "sample_time_seconds": 1.3014585150085622,
-          "error": null
-        },
-        {
-          "cycle": 28,
-          "value": 0.05595552337179295,
-          "status": "passed",
-          "sample_time_seconds": 1.3515970389998984,
-          "error": null
-        },
-        {
           "cycle": 29,
-          "value": 0.031724003665418554,
+          "value": 0.00594049469641921,
+          "status": "passed",
+          "sample_time_seconds": 1.4016087329946458,
+          "error": null
+        },
+        {
+          "cycle": 30,
+          "value": 0.015391539588323162,
+          "status": "passed",
+          "sample_time_seconds": 1.451613721990725,
+          "error": null
+        },
+        {
+          "cycle": 31,
+          "value": 0.01011848047594428,
+          "status": "passed",
+          "sample_time_seconds": 1.5025621469976613,
+          "error": null
+        },
+        {
+          "cycle": 32,
+          "value": 0.015779859804230818,
+          "status": "passed",
+          "sample_time_seconds": 1.552861767995637,
+          "error": null
+        },
+        {
+          "cycle": 33,
+          "value": 0.046710849263997566,
+          "status": "passed",
+          "sample_time_seconds": 1.6030994649918284,
+          "error": null
+        },
+        {
+          "cycle": 34,
+          "value": 0.021579095363276846,
+          "status": "passed",
+          "sample_time_seconds": 1.6524507769936463,
+          "error": null
+        },
+        {
+          "cycle": 35,
+          "value": 0.02644518779393543,
+          "status": "passed",
+          "sample_time_seconds": 1.7012535769899841,
+          "error": null
+        },
+        {
+          "cycle": 36,
+          "value": 0.014499375002379907,
           "status": "failed",
-          "sample_time_seconds": 1.4019515569962095,
+          "sample_time_seconds": 1.7517195559921674,
           "error": {
             "type": "SimulatedMeasurementFailure",
             "message": "Simulated failure 3 of 3 injected for this ammeter",
@@ -1215,223 +1264,174 @@
           }
         },
         {
-          "cycle": 30,
-          "value": 0.017563230901940237,
-          "status": "passed",
-          "sample_time_seconds": 1.4521167530037928,
-          "error": null
-        },
-        {
-          "cycle": 31,
-          "value": 0.037540236289992285,
-          "status": "passed",
-          "sample_time_seconds": 1.500581278000027,
-          "error": null
-        },
-        {
-          "cycle": 32,
-          "value": 0.03264771732336248,
-          "status": "passed",
-          "sample_time_seconds": 1.5505845389998285,
-          "error": null
-        },
-        {
-          "cycle": 33,
-          "value": 0.04441152058683419,
-          "status": "passed",
-          "sample_time_seconds": 1.6012468920089304,
-          "error": null
-        },
-        {
-          "cycle": 34,
-          "value": 0.03484215691661873,
-          "status": "passed",
-          "sample_time_seconds": 1.6510133639967535,
-          "error": null
-        },
-        {
-          "cycle": 35,
-          "value": 0.031347188914429475,
-          "status": "passed",
-          "sample_time_seconds": 1.7008680120052304,
-          "error": null
-        },
-        {
-          "cycle": 36,
-          "value": 0.04220884750848891,
-          "status": "passed",
-          "sample_time_seconds": 1.751162631000625,
-          "error": null
-        },
-        {
           "cycle": 37,
-          "value": 0.014050467543999298,
+          "value": 0.04432117110631255,
           "status": "passed",
-          "sample_time_seconds": 1.8007505190034863,
+          "sample_time_seconds": 1.8009363039891468,
           "error": null
         },
         {
           "cycle": 38,
-          "value": 0.045156010580751124,
+          "value": 0.01587091533491288,
           "status": "passed",
-          "sample_time_seconds": 1.851208485008101,
+          "sample_time_seconds": 1.8506788759987103,
           "error": null
         },
         {
           "cycle": 39,
-          "value": 0.012925657436324383,
+          "value": 0.022763394910928016,
           "status": "passed",
-          "sample_time_seconds": 1.9012139160040533,
+          "sample_time_seconds": 1.9008828759979224,
           "error": null
         },
         {
           "cycle": 40,
-          "value": 0.012999413138443933,
+          "value": 0.008247907793526247,
           "status": "passed",
-          "sample_time_seconds": 1.9511872500006575,
+          "sample_time_seconds": 1.9513692659966182,
           "error": null
         },
         {
           "cycle": 41,
-          "value": 0.030177154616284608,
+          "value": 0.06474446841177992,
           "status": "passed",
-          "sample_time_seconds": 2.0018511100061005,
+          "sample_time_seconds": 2.001081260998035,
           "error": null
         },
         {
           "cycle": 42,
-          "value": 0.04481687197335655,
+          "value": 0.049327669135341486,
           "status": "passed",
-          "sample_time_seconds": 2.051579410006525,
+          "sample_time_seconds": 2.051564473993494,
           "error": null
         },
         {
           "cycle": 43,
-          "value": 0.01519482417636933,
+          "value": 0.016539492874236863,
           "status": "passed",
-          "sample_time_seconds": 2.1014845239988063,
+          "sample_time_seconds": 2.1014053029939532,
           "error": null
         },
         {
           "cycle": 44,
-          "value": 0.040405785018044184,
+          "value": 0.013261616929847155,
           "status": "passed",
-          "sample_time_seconds": 2.1512144389998866,
+          "sample_time_seconds": 2.151417020999361,
           "error": null
         },
         {
           "cycle": 45,
-          "value": 0.03618662109734377,
+          "value": 0.030481957283420864,
           "status": "passed",
-          "sample_time_seconds": 2.200610127998516,
+          "sample_time_seconds": 2.2011943719990086,
           "error": null
         },
         {
           "cycle": 46,
-          "value": 0.01836214799996333,
+          "value": 0.02468903979233188,
           "status": "passed",
-          "sample_time_seconds": 2.2511041020043194,
+          "sample_time_seconds": 2.251200857994263,
           "error": null
         },
         {
           "cycle": 47,
-          "value": 0.03095425749518015,
+          "value": 0.05488168673988036,
           "status": "passed",
-          "sample_time_seconds": 2.301225657996838,
+          "sample_time_seconds": 2.3010264499898767,
           "error": null
         },
         {
           "cycle": 48,
-          "value": 0.036413926775114264,
+          "value": 0.05334169097216865,
           "status": "passed",
-          "sample_time_seconds": 2.3508822270086966,
+          "sample_time_seconds": 2.351472557988018,
           "error": null
         },
         {
           "cycle": 49,
-          "value": 0.04100677074828896,
+          "value": 0.018186060417153788,
           "status": "passed",
-          "sample_time_seconds": 2.400674032003735,
+          "sample_time_seconds": 2.401867476000916,
           "error": null
         },
         {
           "cycle": 50,
-          "value": 0.051706519844441905,
+          "value": 0.03698143039222642,
           "status": "passed",
-          "sample_time_seconds": 2.451472012005979,
+          "sample_time_seconds": 2.4516172379953787,
           "error": null
         }
       ],
       "sample_times_seconds": [
-        0.001196423007058911,
-        0.051018005004152656,
-        0.10218477599846665,
-        0.15088008799648378,
-        0.2018992689991137,
-        0.2514085910079302,
-        0.30099243999575265,
-        0.35128774400800467,
-        0.40121026200358756,
-        0.45129736300441436,
-        0.501138808001997,
-        0.5510961630061502,
-        0.6010769800050184,
-        0.6509305960062193,
-        0.7016318310052156,
-        0.7509673220047262,
-        0.8012721630075248,
-        0.8513024569983827,
-        0.9017956540046725,
-        0.9513707879959838,
-        1.0017856440099422,
-        1.0513559760001954,
-        1.1009616710070986,
-        1.1508243630087236,
-        1.2017031370050972,
-        1.252041856001597,
-        1.3014585150085622,
-        1.3515970389998984,
-        1.4019515569962095,
-        1.4521167530037928,
-        1.500581278000027,
-        1.5505845389998285,
-        1.6012468920089304,
-        1.6510133639967535,
-        1.7008680120052304,
-        1.751162631000625,
-        1.8007505190034863,
-        1.851208485008101,
-        1.9012139160040533,
-        1.9511872500006575,
-        2.0018511100061005,
-        2.051579410006525,
-        2.1014845239988063,
-        2.1512144389998866,
-        2.200610127998516,
-        2.2511041020043194,
-        2.301225657996838,
-        2.3508822270086966,
-        2.400674032003735,
-        2.451472012005979
+        0.000832033998449333,
+        0.05147875599504914,
+        0.10147505300119519,
+        0.15141507299267687,
+        0.20203026899253018,
+        0.2511269989918219,
+        0.30123882098996546,
+        0.351799588999711,
+        0.4022197439917363,
+        0.45114940899657086,
+        0.5019096889882348,
+        0.5514481610007351,
+        0.6008737730007851,
+        0.651700679998612,
+        0.701651903000311,
+        0.7509416559914825,
+        0.8010214309906587,
+        0.8519840919907438,
+        0.9014824219921138,
+        0.9516270820022328,
+        1.0017019689985318,
+        1.0523744999954943,
+        1.1018386369978543,
+        1.151492684992263,
+        1.2020739879953908,
+        1.251463424996473,
+        1.3012014709966024,
+        1.3512573659972986,
+        1.4016087329946458,
+        1.451613721990725,
+        1.5025621469976613,
+        1.552861767995637,
+        1.6030994649918284,
+        1.6524507769936463,
+        1.7012535769899841,
+        1.7517195559921674,
+        1.8009363039891468,
+        1.8506788759987103,
+        1.9008828759979224,
+        1.9513692659966182,
+        2.001081260998035,
+        2.051564473993494,
+        2.1014053029939532,
+        2.151417020999361,
+        2.2011943719990086,
+        2.251200857994263,
+        2.3010264499898767,
+        2.351472557988018,
+        2.401867476000916,
+        2.4516172379953787
       ],
       "statistics": {
         "passed": {
           "count": 47,
           "numeric_count": 47,
-          "mean": 0.030400318799038473,
-          "median": 0.03264771732336248,
-          "standard_deviation": 0.012912631895582654,
-          "minimum": 0.005489739613327334,
-          "maximum": 0.05595552337179295
+          "mean": 0.02744188441401133,
+          "median": 0.022763394910928016,
+          "standard_deviation": 0.01552037393230732,
+          "minimum": 0.00594049469641921,
+          "maximum": 0.06474446841177992
         },
         "failed": {
           "count": 3,
           "numeric_count": 3,
-          "mean": 0.03013517071383765,
-          "median": 0.031724003665418554,
-          "standard_deviation": 0.01534949206474492,
-          "minimum": 0.014053059381246671,
-          "maximum": 0.04462844909484773
+          "mean": 0.027973377071713365,
+          "median": 0.020953681948076112,
+          "standard_deviation": 0.018039075309316643,
+          "minimum": 0.014499375002379907,
+          "maximum": 0.04846707426468408
         }
       },
       "error_simulation": {
@@ -1444,11 +1444,11 @@
   },
   "test_suite": {
     "status": "passed",
-    "total": 38,
-    "passed": 38,
+    "total": 47,
+    "passed": 47,
     "failed": 0,
     "skipped": 0,
-    "duration_seconds": 1.0876813829963794,
+    "duration_seconds": 1.258055914004217,
     "by_requirement": {
       "R4": {
         "title": "Configurable count, duration, frequency and timing",
@@ -1470,26 +1470,32 @@
       },
       "R8": {
         "title": "Retrieval and comparison of historical runs",
-        "total": 5,
-        "passed": 5,
+        "total": 6,
+        "passed": 6,
         "failed": 0
       },
       "EH": {
         "title": "Error handling",
-        "total": 7,
-        "passed": 7,
+        "total": 10,
+        "passed": 10,
         "failed": 0
       },
       "BX": {
         "title": "Bonus: error simulation",
-        "total": 2,
-        "passed": 2,
+        "total": 3,
+        "passed": 3,
         "failed": 0
       },
       "R1": {
         "title": "main.py works and returns data",
         "total": 1,
         "passed": 1,
+        "failed": 0
+      },
+      "LG": {
+        "title": "Logging of runs and failures",
+        "total": 3,
+        "passed": 3,
         "failed": 0
       },
       "R5": {
@@ -1500,8 +1506,8 @@
       },
       "R15": {
         "title": "Clear, informative result reporting",
-        "total": 5,
-        "passed": 5,
+        "total": 6,
+        "passed": 6,
         "failed": 0
       },
       "R10": {
@@ -1531,7 +1537,7 @@
         "description": "count mode rejects duration settings",
         "requirement": "R4",
         "status": "passed",
-        "duration_seconds": 0.0017101429984904826,
+        "duration_seconds": 0.0017174089880427346,
         "message": null
       },
       {
@@ -1541,7 +1547,7 @@
         "description": "default configuration contains all devices",
         "requirement": "R3",
         "status": "passed",
-        "duration_seconds": 0.0015874979872023687,
+        "duration_seconds": 0.001359750996925868,
         "message": null
       },
       {
@@ -1551,7 +1557,7 @@
         "description": "emulator command must match device",
         "requirement": "R9",
         "status": "passed",
-        "duration_seconds": 0.0019572180026443675,
+        "duration_seconds": 0.002190539991715923,
         "message": null
       },
       {
@@ -1561,7 +1567,7 @@
         "description": "history comparison limit is capped at five",
         "requirement": "R8",
         "status": "passed",
-        "duration_seconds": 0.0017013710021274164,
+        "duration_seconds": 0.002950399008113891,
         "message": null
       },
       {
@@ -1571,7 +1577,7 @@
         "description": "invalid port is rejected",
         "requirement": "EH",
         "status": "passed",
-        "duration_seconds": 0.0014578160044038668,
+        "duration_seconds": 0.0018879599956562743,
         "message": null
       },
       {
@@ -1581,7 +1587,7 @@
         "description": "measurement count must be an integer",
         "requirement": "R4",
         "status": "passed",
-        "duration_seconds": 0.0014158080011839047,
+        "duration_seconds": 0.001663436007220298,
         "message": null
       },
       {
@@ -1591,7 +1597,7 @@
         "description": "simulated failure count must be non negative integer",
         "requirement": "BX",
         "status": "passed",
-        "duration_seconds": 0.0015681020013289526,
+        "duration_seconds": 0.001595501002157107,
         "message": null
       },
       {
@@ -1601,7 +1607,7 @@
         "description": "framework samples every live ammeter",
         "requirement": "R3",
         "status": "passed",
-        "duration_seconds": 0.004933143995003775,
+        "duration_seconds": 0.006061138992663473,
         "message": null
       },
       {
@@ -1611,7 +1617,7 @@
         "description": "live ammeter rejects wrong command explicitly",
         "requirement": "EH",
         "status": "passed",
-        "duration_seconds": 0.0035457760095596313,
+        "duration_seconds": 0.003916436995496042,
         "message": null
       },
       {
@@ -1621,7 +1627,7 @@
         "description": "live ammeter unreachable port is recorded",
         "requirement": "EH",
         "status": "passed",
-        "duration_seconds": 0.0028538449987536296,
+        "duration_seconds": 0.0028064159996574745,
         "message": null
       },
       {
@@ -1631,7 +1637,37 @@
         "description": "main returns a reading for every ammeter",
         "requirement": "R1",
         "status": "passed",
-        "duration_seconds": 0.0025262720009777695,
+        "duration_seconds": 0.0023510239989263937,
+        "message": null
+      },
+      {
+        "id": "test_qa_automation.LoggingTests.test_framework_logs_failed_readings_with_their_reason",
+        "group": "LoggingTests",
+        "name": "test_framework_logs_failed_readings_with_their_reason",
+        "description": "framework logs failed readings with their reason",
+        "requirement": "LG",
+        "status": "passed",
+        "duration_seconds": 0.008958542995969765,
+        "message": null
+      },
+      {
+        "id": "test_qa_automation.LoggingTests.test_logger_writes_levels_to_a_file_per_run",
+        "group": "LoggingTests",
+        "name": "test_logger_writes_levels_to_a_file_per_run",
+        "description": "logger writes levels to a file per run",
+        "requirement": "LG",
+        "status": "passed",
+        "duration_seconds": 0.000685452003381215,
+        "message": null
+      },
+      {
+        "id": "test_qa_automation.LoggingTests.test_runner_writes_a_log_and_records_its_name",
+        "group": "LoggingTests",
+        "name": "test_runner_writes_a_log_and_records_its_name",
+        "description": "runner writes a log and records its name",
+        "requirement": "LG",
+        "status": "passed",
+        "duration_seconds": 0.1473219560139114,
         "message": null
       },
       {
@@ -1641,7 +1677,7 @@
         "description": "client parses numeric responses and rejects errors",
         "requirement": "R9",
         "status": "passed",
-        "duration_seconds": 0.0037373480008682236,
+        "duration_seconds": 0.0012271579907974228,
         "message": null
       },
       {
@@ -1651,7 +1687,7 @@
         "description": "configured error simulation marks selected points failed",
         "requirement": "BX",
         "status": "passed",
-        "duration_seconds": 0.004472959000850096,
+        "duration_seconds": 0.0051537880062824115,
         "message": null
       },
       {
@@ -1661,7 +1697,7 @@
         "description": "connection errors are recorded for all devices",
         "requirement": "EH",
         "status": "passed",
-        "duration_seconds": 0.004225097000016831,
+        "duration_seconds": 0.004035549005493522,
         "message": null
       },
       {
@@ -1671,7 +1707,7 @@
         "description": "count mode rejects non positive frequency",
         "requirement": "R4",
         "status": "passed",
-        "duration_seconds": 0.0014622180024161935,
+        "duration_seconds": 0.001509597001131624,
         "message": null
       },
       {
@@ -1681,7 +1717,7 @@
         "description": "count mode with frequency paces the configured count",
         "requirement": "R4",
         "status": "passed",
-        "duration_seconds": 0.004118775992537849,
+        "duration_seconds": 0.0038382070051738992,
         "message": null
       },
       {
@@ -1691,7 +1727,7 @@
         "description": "count run collects configured samples",
         "requirement": "R4",
         "status": "passed",
-        "duration_seconds": 0.004100072997971438,
+        "duration_seconds": 0.004756206995807588,
         "message": null
       },
       {
@@ -1701,7 +1737,7 @@
         "description": "duration mode collects readings",
         "requirement": "R4",
         "status": "passed",
-        "duration_seconds": 0.05518204299733043,
+        "duration_seconds": 0.05443849200673867,
         "message": null
       },
       {
@@ -1711,7 +1747,7 @@
         "description": "duration sampling uses configured schedule and duration",
         "requirement": "R4",
         "status": "passed",
-        "duration_seconds": 0.011143160998472013,
+        "duration_seconds": 0.008465477993013337,
         "message": null
       },
       {
@@ -1721,7 +1757,7 @@
         "description": "failed sample does not stop remaining count samples",
         "requirement": "EH",
         "status": "passed",
-        "duration_seconds": 0.006995799994911067,
+        "duration_seconds": 0.009645627011195756,
         "message": null
       },
       {
@@ -1731,7 +1767,7 @@
         "description": "measurement request works for every ammeter",
         "requirement": "R3",
         "status": "passed",
-        "duration_seconds": 0.005069788996479474,
+        "duration_seconds": 0.004647196998121217,
         "message": null
       },
       {
@@ -1741,7 +1777,7 @@
         "description": "out of range measurement fails explicitly",
         "requirement": "EH",
         "status": "passed",
-        "duration_seconds": 0.002104649000102654,
+        "duration_seconds": 0.006432226000470109,
         "message": null
       },
       {
@@ -1751,7 +1787,7 @@
         "description": "run reports all known value statistics",
         "requirement": "R5",
         "status": "passed",
-        "duration_seconds": 0.004430600005434826,
+        "duration_seconds": 0.004173638008069247,
         "message": null
       },
       {
@@ -1761,7 +1797,7 @@
         "description": "statistics use sample standard deviation",
         "requirement": "R5",
         "status": "passed",
-        "duration_seconds": 0.00011346000246703625,
+        "duration_seconds": 0.00010379501327406615,
         "message": null
       },
       {
@@ -1771,7 +1807,7 @@
         "description": "html report explains metrics and shows all graphs",
         "requirement": "R15",
         "status": "passed",
-        "duration_seconds": 0.2547276069963118,
+        "duration_seconds": 0.13374538399511948,
         "message": null
       },
       {
@@ -1781,7 +1817,7 @@
         "description": "html report rejects invalid run id",
         "requirement": "EH",
         "status": "passed",
-        "duration_seconds": 0.00012154399883002043,
+        "duration_seconds": 0.00011500201071612537,
         "message": null
       },
       {
@@ -1791,7 +1827,7 @@
         "description": "html report separates real and simulated failures",
         "requirement": "R15",
         "status": "passed",
-        "duration_seconds": 0.08240458399814088,
+        "duration_seconds": 0.07682693899550941,
         "message": null
       },
       {
@@ -1801,7 +1837,7 @@
         "description": "html report works without plotly",
         "requirement": "R10",
         "status": "passed",
-        "duration_seconds": 0.0023415150062646717,
+        "duration_seconds": 0.002461356998537667,
         "message": null
       },
       {
@@ -1811,7 +1847,7 @@
         "description": "json history rejects filename run id mismatch",
         "requirement": "R8",
         "status": "passed",
-        "duration_seconds": 0.0005691529950127006,
+        "duration_seconds": 0.0004884670051978901,
         "message": null
       },
       {
@@ -1821,7 +1857,7 @@
         "description": "json run round trip and duplicate protection",
         "requirement": "R6",
         "status": "passed",
-        "duration_seconds": 0.0028988470003241673,
+        "duration_seconds": 0.0025997330085374415,
         "message": null
       },
       {
@@ -1831,7 +1867,7 @@
         "description": "moving average uses only passed values",
         "requirement": "BV",
         "status": "passed",
-        "duration_seconds": 0.00011002199607901275,
+        "duration_seconds": 6.863000453449786e-05,
         "message": null
       },
       {
@@ -1841,7 +1877,7 @@
         "description": "report overlays run measurements with dates",
         "requirement": "R8",
         "status": "passed",
-        "duration_seconds": 0.06732535900664516,
+        "duration_seconds": 0.0655014390067663,
         "message": null
       },
       {
@@ -1851,7 +1887,7 @@
         "description": "report uses only the configured number of recent runs",
         "requirement": "R8",
         "status": "passed",
-        "duration_seconds": 0.08720262999122497,
+        "duration_seconds": 0.10048562700103503,
         "message": null
       },
       {
@@ -1861,7 +1897,7 @@
         "description": "run comparison table lists each run",
         "requirement": "R8",
         "status": "passed",
-        "duration_seconds": 0.12929983300273307,
+        "duration_seconds": 0.13144140799704473,
         "message": null
       },
       {
@@ -1871,7 +1907,67 @@
         "description": "runner archives json and generates html",
         "requirement": "R6",
         "status": "passed",
-        "duration_seconds": 0.14551236799161416,
+        "duration_seconds": 0.12947714600886684,
+        "message": null
+      },
+      {
+        "id": "test_qa_automation.RunEditorTests.test_report_tool_edits_a_copy_and_rebuilds_the_report",
+        "group": "RunEditorTests",
+        "name": "test_report_tool_edits_a_copy_and_rebuilds_the_report",
+        "description": "report tool edits a copy and rebuilds the report",
+        "requirement": "R8",
+        "status": "passed",
+        "duration_seconds": 0.1386504209949635,
+        "message": null
+      },
+      {
+        "id": "test_qa_automation.RunEditorTests.test_run_editor_applies_every_fault_kind_and_recomputes",
+        "group": "RunEditorTests",
+        "name": "test_run_editor_applies_every_fault_kind_and_recomputes",
+        "description": "run editor applies every fault kind and recomputes",
+        "requirement": "EH",
+        "status": "passed",
+        "duration_seconds": 0.002756151996436529,
+        "message": null
+      },
+      {
+        "id": "test_qa_automation.RunEditorTests.test_run_editor_creates_labelled_copy_and_keeps_original",
+        "group": "RunEditorTests",
+        "name": "test_run_editor_creates_labelled_copy_and_keeps_original",
+        "description": "run editor creates labelled copy and keeps original",
+        "requirement": "R15",
+        "status": "passed",
+        "duration_seconds": 0.0028935349982930347,
+        "message": null
+      },
+      {
+        "id": "test_qa_automation.RunEditorTests.test_run_editor_rejects_invalid_requests",
+        "group": "RunEditorTests",
+        "name": "test_run_editor_rejects_invalid_requests",
+        "description": "run editor rejects invalid requests",
+        "requirement": "EH",
+        "status": "passed",
+        "duration_seconds": 0.0019402809994062409,
+        "message": null
+      },
+      {
+        "id": "test_qa_automation.RunEditorTests.test_run_editor_simulated_failure_does_not_fail_the_device",
+        "group": "RunEditorTests",
+        "name": "test_run_editor_simulated_failure_does_not_fail_the_device",
+        "description": "run editor simulated failure does not fail the device",
+        "requirement": "BX",
+        "status": "passed",
+        "duration_seconds": 0.0016416219878010452,
+        "message": null
+      },
+      {
+        "id": "test_qa_automation.RunEditorTests.test_run_editor_value_changes_follow_the_range_rule",
+        "group": "RunEditorTests",
+        "name": "test_run_editor_value_changes_follow_the_range_rule",
+        "description": "run editor value changes follow the range rule",
+        "requirement": "EH",
+        "status": "passed",
+        "duration_seconds": 0.0030930409993743524,
         "message": null
       },
       {
@@ -1881,7 +1977,7 @@
         "description": "every test is mapped to a requirement",
         "requirement": "R15",
         "status": "passed",
-        "duration_seconds": 0.0004891919961664826,
+        "duration_seconds": 0.0006174120062496513,
         "message": null
       },
       {
@@ -1891,7 +1987,7 @@
         "description": "report shows automated test results",
         "requirement": "R15",
         "status": "passed",
-        "duration_seconds": 0.15004643799329642,
+        "duration_seconds": 0.13403714000014588,
         "message": null
       },
       {
@@ -1901,10 +1997,11 @@
         "description": "suite results are serializable and grouped",
         "requirement": "R15",
         "status": "passed",
-        "duration_seconds": 0.0006402380095096305,
+        "duration_seconds": 0.000849878997541964,
         "message": null
       }
     ]
   },
+  "log_file": "20261216_164741_c048ba22-4c11-4353-82ea-365a29db6c1f.log",
   "error": null
 }

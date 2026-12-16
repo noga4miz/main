@@ -459,6 +459,16 @@ def _derived_note(run_result: Dict[str, Any]) -> str:
     )
 
 
+def _log_note(run_result: Dict[str, Any]) -> str:
+    name = run_result.get("log_file")
+    if not name:
+        return ""
+    return (
+        '&middot; <strong>Log:</strong> '
+        f'<code translate="no">logs/{escape(str(name))}</code>'
+    )
+
+
 def _tests_card(run_result: Dict[str, Any]) -> str:
     suite = run_result.get("test_suite")
     if not isinstance(suite, dict):
@@ -636,7 +646,8 @@ def render_run_report(
           </div>
           <p><strong>Run ID:</strong> <code translate="no">{escape(run_id)}</code>
             &middot; <strong>Started (UTC):</strong>
-            {escape(str(run_result.get('started_at', 'N/A')))}</p>
+            {escape(str(run_result.get('started_at', 'N/A')))}
+            {_log_note(run_result)}</p>
           {_derived_note(run_result)}
           <p><strong>Sampling plan:</strong>
             {escape(_sampling_description(run_result))}

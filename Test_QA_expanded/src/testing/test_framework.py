@@ -119,9 +119,15 @@ class AmmeterTestFramework:
     def __init__(
         self,
         config_path: Optional[Union[str, Path]] = None,
+        logger: Optional[Any] = None,
     ):
         self.config = load_config(config_path)
         self._error_random = random.Random()
+        self.logger = logger
+
+    def _log(self, level: str, message: str) -> None:
+        if self.logger is not None:
+            getattr(self.logger, level)(message)
 
     def run_test(
         self,
@@ -181,6 +187,12 @@ class AmmeterTestFramework:
             "error": None,
         }
 
+        self._log(
+            "info",
+            f"{ammeter_type}: sampling started "
+            f"(mode={mode}, port={settings['port']}, "
+            f"range={lower_bound}..{upper_bound} A)",
+        )
         started = time.monotonic()
         try:
             if mode == "count":
@@ -197,6 +209,7 @@ class AmmeterTestFramework:
                         started,
                         lower_bound,
                         upper_bound,
+                        ammeter_type,
                     )
             else:
                 duration = sampling["total_duration_seconds"]
@@ -216,6 +229,7 @@ class AmmeterTestFramework:
                         started,
                         lower_bound,
                         upper_bound,
+                        ammeter_type,
                     )
                     next_sample += interval
                     completed_at = time.monotonic()
@@ -253,6 +267,11 @@ class AmmeterTestFramework:
             )
             injected_failures = len(selected)
             for failure_number, measurement in enumerate(selected, start=1):
+                self._log(
+                    "info",
+                    f"{ammeter_type} cycle {measurement['cycle']}: marked as "
+                    f"simulated failure {failure_number} of {injected_failures}",
+                )
                 measurement["status"] = "failed"
                 measurement["error"] = {
                     "type": SIMULATED_FAILURE,
@@ -279,6 +298,19 @@ class AmmeterTestFramework:
             ) / span
 
         finalize_result(result)
+        counts = result["statistics"]
+        self._log(
+            "info" if result["status"] == "passed" else "error",
+            f"{ammeter_type}: {result['status']} - "
+            f"{result['sampling']['attempted_count']} attempts, "
+            f"{counts['passed']['count']} passed, "
+            f"{counts['failed']['count']} failed in {elapsed:.3f} s"
+            + (
+                f" ({result['error']['type']}: {result['error']['message']})"
+                if result["error"]
+                else ""
+            ),
+        )
 
         return result
 
@@ -289,6 +321,7 @@ class AmmeterTestFramework:
         started: float,
         lower_bound: float,
         upper_bound: float,
+        ammeter_type: str = "",
     ) -> None:
         current = None
         error = None
@@ -319,6 +352,15 @@ class AmmeterTestFramework:
             }
 
         status = "failed" if error is not None else "passed"
+        cycle = len(result["measurements"]) + 1
+        if error is None:
+            self._log("debug", f"{ammeter_type} cycle {cycle}: {current} A passed")
+        else:
+            self._log(
+                "warning",
+                f"{ammeter_type} cycle {cycle} failed: "
+                f"{error['type']}: {error['message']}",
+            )
         sample_time = time.monotonic() - started
         result["measurements"].append(
             {

@@ -128,7 +128,9 @@ Small, low-risk tasks first; each is one commit and updates the tracker above.
    requirement, and `run_tests` runs the suite first (R15).
 8. T10 (done): `report_tool` rebuilds the report from saved JSON and edits a
    copy of a run (faults, outliers) to preview every failure type.
-9. T8: Capacity/load experiment (see below).
+9. T11 (done): `TestLogger` completed and wired into the runner and framework:
+   one log file per run, failures with reasons, name recorded in the JSON.
+10. T8: Capacity/load experiment (see below).
 
 ## Capacity/load experiment (required by the project owner)
 
