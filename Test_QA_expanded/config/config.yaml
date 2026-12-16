@@ -30,6 +30,7 @@ analysis:
     enabled: true
     plot_types:
       - measurements_by_sample
+    history_runs_to_compare: 1
 
 result_management:
   output_directory: results

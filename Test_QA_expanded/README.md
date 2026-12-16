@@ -12,10 +12,11 @@ measurement accuracy.
 ## Requirements
 
 - Python 3.8 or newer
-- PyYAML (installed from `requirements.txt`)
+- PyYAML and Plotly (installed from `requirements.txt`)
 
-The automation and its tests use Python's standard library. Pytest, Allure, a
-database, and external charting services are not required.
+The automation and its tests otherwise use Python's standard library. Pytest,
+Allure, a database, and external charting services are not required. Plotly is
+embedded in the generated report, so its interactive charts work offline.
 
 ## Setup
 
@@ -88,28 +89,37 @@ device settings, invalid ports, and invalid ranges are reported as errors.
 ## Results and reports
 
 Each successful or failed campaign is archived as one JSON file containing the
-run ID, timestamps, configuration snapshot, and results for all three devices:
+run ID, timestamps, configuration snapshot, and results for all three devices.
+The HTML dashboard is a single `latest.html` file that is replaced after every
+run:
 
 ```text
 results/
 ├── json/<run-id>.json
-└── html/
-    ├── <run-id>.html
-    └── history.html
+└── html/latest.html
 ```
 
-Open the run's HTML file in a browser to see:
+Open `results/html/latest.html` to review the latest run and its charts. Older
+run data remains in the JSON archive; the HTML report itself is not duplicated
+for every run.
+
+The run report shows:
 
 - Overall and per-device pass/fail status and sample counts.
 - A compact comparison of each device's mean and sample standard deviation.
-- A separate current-versus-sample graph for each ammeter, with the mean shown.
+- Exactly three interactive graphs: one per ammeter. Each colored line shows
+  that ammeter's readings over all measurement cycles in one run.
+- A legend with each run's start date and run ID; hover to inspect cycle values.
 - All five required statistics and plain-language explanations.
-- Errors and links to the historical run comparison.
+- Errors and the latest run's sampling plan.
 
-The history page lists previous run IDs and compares mean and standard
-deviation. Each chart has its own vertical scale because the emulators produce
-different current ranges. A lower standard deviation describes less variation
-in that run; it does not prove better accuracy.
+Set `analysis.visualization.history_runs_to_compare` in
+[`config/config.yaml`](config/config.yaml) to choose how many recent runs to
+overlay: `1` shows only the latest run by default, and values up to `5` add
+older runs as differently colored lines. The setting is capped at five runs.
+Each graph uses its own vertical scale because the ammeters produce different
+current ranges. Since emulator values are randomized, the lines can fluctuate
+and should not be read as a physical-accuracy trend.
 
 The JSON archive can also be accessed from Python using `save_run`, `load_run`,
 `list_runs`, and `load_runs` in `src.testing.result_store`.
@@ -151,8 +161,8 @@ archive/report workflow.
   measurements.
 - JSON is the POC archive: one file per run, with all three ammeters. A
   database is not justified for the current scope.
-- HTML and SVG are generated locally without a charting library or a network
-  dependency.
+- Plotly generates the three interactive graphs in one self-contained HTML
+  dashboard. The report does not load chart code from a network service.
 - The emulator startup and client flow were aligned with the supplied emulator
   ports and commands. The client now reports invalid or empty measurement
   responses explicitly.

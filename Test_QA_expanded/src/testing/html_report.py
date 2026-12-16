@@ -1,8 +1,11 @@
 import math
 from html import escape
 from pathlib import Path
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, Optional, Sequence, Union
 from uuid import UUID
+
+import plotly.graph_objects as go
+from plotly.offline import get_plotlyjs
 
 from .result_store import PROJECT_ROOT, list_runs
 
@@ -15,6 +18,8 @@ STATISTIC_LABELS = {
     "minimum": "Minimum",
     "maximum": "Maximum",
 }
+RUN_COLORS = ("#1769aa", "#c2410c", "#059669", "#7c3aed", "#0891b2")
+MAX_COMPARISON_RUNS = 5
 
 
 def _html_directory(output_directory: Union[str, Path]) -> Path:
@@ -55,75 +60,92 @@ def _sampling_description(run_result: Dict[str, Any]) -> str:
     return "Sampling configuration unavailable"
 
 
+def _comparison_limit(run_result: Dict[str, Any]) -> int:
+    visualization = (
+        run_result.get("configuration", {})
+        .get("analysis", {})
+        .get("visualization", {})
+    )
+    limit = visualization.get("history_runs_to_compare")
+    if (
+        isinstance(limit, bool)
+        or not isinstance(limit, int)
+        or not 1 <= limit <= MAX_COMPARISON_RUNS
+    ):
+        raise ValueError(
+            "history_runs_to_compare must be an integer in 1..5"
+        )
+    return limit
+
+
 def _measurement_chart(
     ammeter_type: str,
-    measurements: List[float],
-    mean: Any,
+    runs: Sequence[Dict[str, Any]],
 ) -> str:
-    if not measurements:
-        return '<p class="empty">No readings were collected for this ammeter.</p>'
-    if any(
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
-        for value in measurements
-    ):
-        raise ValueError(f"{ammeter_type} chart contains an invalid reading")
+    figure = go.Figure()
+    for run in runs:
+        result = run.get("ammeters", {}).get(ammeter_type, {})
+        measurements = result.get("measurements", [])
+        if not isinstance(measurements, list):
+            raise ValueError(f"{ammeter_type} chart readings must be a list")
+        if not measurements:
+            continue
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            for value in measurements
+        ):
+            raise ValueError(f"{ammeter_type} chart contains an invalid reading")
 
-    width, height = 900, 340
-    left, right, top, bottom = 82, 28, 26, 58
-    plot_width = width - left - right
-    plot_height = height - top - bottom
-    low, high = min(measurements), max(measurements)
-    spread = high - low
-    padding = spread * 0.08 if spread else max(abs(low) * 0.08, 0.001)
-    axis_low, axis_high = low - padding, high + padding
-
-    def x_position(index: int) -> float:
-        if len(measurements) == 1:
-            return left + plot_width / 2
-        return left + index * plot_width / (len(measurements) - 1)
-
-    def y_position(value: float) -> float:
-        return top + (axis_high - value) * plot_height / (axis_high - axis_low)
-
-    points = " ".join(
-        f"{x_position(index):.2f},{y_position(value):.2f}"
-        for index, value in enumerate(measurements)
-    )
-    mean_line = ""
-    if mean is not None:
-        mean_y = y_position(float(mean))
-        mean_line = (
-            f'<line x1="{left}" y1="{mean_y:.2f}" x2="{left + plot_width}" '
-            f'y2="{mean_y:.2f}" class="mean-line"/>'
-            f'<text x="{left + plot_width - 4}" y="{mean_y - 6:.2f}" '
-            'text-anchor="end" class="mean-label">Mean</text>'
+        run_id = _run_id(run)
+        started_at = str(run.get("started_at", "Unknown date")).replace("T", " ")
+        status = str(run.get("status", "unknown")).title()
+        figure.add_trace(
+            go.Scatter(
+                x=list(range(1, len(measurements) + 1)),
+                y=measurements,
+                mode="lines+markers",
+                name=f"{started_at} | {run_id[:8]} ({status})",
+                hovertemplate=(
+                    "Cycle %{x}<br>Current %{y:.6f} A"
+                    "<extra>%{fullData.name}</extra>"
+                ),
+            )
         )
 
-    escaped_name = escape(ammeter_type.title())
+    if not figure.data:
+        return '<p class="empty">No readings were collected for this ammeter.</p>'
+
+    figure.update_layout(
+        title=f"{ammeter_type.title()} readings by run",
+        template="plotly_white",
+        colorway=list(RUN_COLORS),
+        height=420,
+        hovermode="x",
+        xaxis_title="Measurement cycle",
+        yaxis_title="Current (A)",
+        legend_title_text="Run start time (UTC)",
+        legend={
+            "orientation": "h",
+            "yanchor": "top",
+            "y": -0.3,
+            "xanchor": "left",
+            "x": 0,
+        },
+        margin={"l": 70, "r": 24, "t": 58, "b": 120},
+    )
+    figure_html = figure.to_html(
+        full_html=False,
+        include_plotlyjs=False,
+        config={"responsive": True, "displaylogo": False},
+    )
     return (
         '<figure class="chart-figure">'
-        f'<svg class="chart" viewBox="0 0 {width} {height}" role="img" '
-        f'aria-label="{escaped_name} current readings by sample number">'
-        f"<title>{escaped_name} current readings</title>"
-        f'<line x1="{left}" y1="{top}" x2="{left}" '
-        f'y2="{top + plot_height}" class="axis"/>'
-        f'<line x1="{left}" y1="{top + plot_height}" '
-        f'x2="{left + plot_width}" y2="{top + plot_height}" class="axis"/>'
-        f'<polyline points="{points}" class="readings-line"/>'
-        f'<text x="{left - 8}" y="{top + 5}" text-anchor="end" '
-        f'class="axis-label">{_format_number(axis_high)}</text>'
-        f'<text x="{left - 8}" y="{top + plot_height}" text-anchor="end" '
-        f'class="axis-label">{_format_number(axis_low)}</text>'
-        f'<text x="{left + plot_width / 2}" y="{height - 12}" '
-        f'text-anchor="middle" class="axis-label">Sample number</text>'
-        f'<text x="18" y="{top + plot_height / 2}" '
-        f'transform="rotate(-90 18 {top + plot_height / 2})" '
-        f'text-anchor="middle" class="axis-label">Current (A)</text>'
-        f"{mean_line}</svg>"
-        "<figcaption>Blue line: individual readings. Dashed line: mean. "
-        "The vertical scale is specific to this ammeter.</figcaption></figure>"
+        f"{figure_html}"
+        "<figcaption>Each color represents one run; the legend shows its date "
+        "and run ID. Values are randomized by the emulator, so lines can "
+        "fluctuate rather than follow a steady trend.</figcaption></figure>"
     )
 
 
@@ -138,11 +160,32 @@ def _statistics_table(statistics: Any) -> str:
             f"<tr><th scope=\"row\">{escape(label)}</th>"
             f"<td>{escape(value)} A</td></tr>"
         )
-    return "<table><tbody>" + "".join(rows) + "</tbody></table>"
+    return (
+        '<div class="table-wrap"><table><tbody>'
+        + "".join(rows)
+        + "</tbody></table></div>"
+    )
 
 
-def render_run_report(run_result: Dict[str, Any]) -> str:
+def render_run_report(
+    run_result: Dict[str, Any],
+    comparison_runs: Optional[Sequence[Dict[str, Any]]] = None,
+) -> str:
     run_id = _run_id(run_result)
+    comparison_by_id = {
+        _run_id(run): run for run in comparison_runs or []
+    }
+    comparison_by_id[run_id] = run_result
+    other_runs = sorted(
+        (
+            run
+            for other_id, run in comparison_by_id.items()
+            if other_id != run_id
+        ),
+        key=lambda run: str(run.get("started_at", "")),
+    )
+    selected_runs = other_runs[-(MAX_COMPARISON_RUNS - 1) :] + [run_result]
+
     ammeters = run_result.get("ammeters", {})
     summary_rows = []
     detail_sections = []
@@ -178,7 +221,6 @@ def render_run_report(run_result: Dict[str, Any]) -> str:
             f"<td>{mean} A</td><td>{deviation} A</td></tr>"
         )
 
-        readings = result.get("measurements", [])
         error = result.get("error")
         error_html = ""
         if error is not None:
@@ -193,8 +235,6 @@ def render_run_report(run_result: Dict[str, Any]) -> str:
             sampling_details += (
                 f"; measured rate {_format_number(actual_frequency)} readings/second"
             )
-        mean = statistics.get("mean") if isinstance(statistics, dict) else None
-        chart = _measurement_chart(ammeter_type, readings, mean)
         detail_sections.append(
             f'<section class="device" id="{escape(ammeter_type)}">'
             f"<h2>{escape(ammeter_type.title())}</h2>"
@@ -202,13 +242,13 @@ def render_run_report(run_result: Dict[str, Any]) -> str:
             f"{status}</span></p>"
             f"<p>{escape(sampling_details)}</p>"
             f"{error_html}"
-            f"{chart}"
+            f"{_measurement_chart(ammeter_type, selected_runs)}"
             f"{_statistics_table(statistics)}"
             "</section>"
         )
 
-    error = run_result.get("error")
     overall_error = ""
+    error = run_result.get("error")
     if error is not None:
         overall_error = (
             '<p class="error"><strong>Startup problem:</strong> '
@@ -216,18 +256,19 @@ def render_run_report(run_result: Dict[str, Any]) -> str:
         )
 
     summary_table = (
-        "<table><thead><tr><th>Device</th><th>Status</th><th>Readings</th>"
+        '<div class="table-wrap"><table><thead><tr><th>Device</th>'
+        "<th>Status</th><th>Readings</th>"
         "<th>Mean</th><th>Standard deviation</th>"
         + "</tr></thead><tbody>"
         + "".join(summary_rows)
-        + "</tbody></table>"
+        + "</tbody></table></div>"
     )
     return _page(
         f"Ammeter run {run_id}",
         f"""
         <header>
           <p class="eyebrow">Ammeter measurement report</p>
-          <h1>Run results</h1>
+          <h1>Latest run</h1>
           <p><strong>Overall status:</strong>
             <span class="status {escape(str(run_result.get('status', 'unknown')).lower())}">
               {escape(str(run_result.get('status', 'unknown')).title())}
@@ -240,8 +281,9 @@ def render_run_report(run_result: Dict[str, Any]) -> str:
           <p><strong>Sampling plan:</strong>
             {escape(_sampling_description(run_result))}
           </p>
+          <p><strong>Runs shown in each graph:</strong> {len(selected_runs)}
+            (latest run plus selected history)</p>
           {overall_error}
-          <a href="history.html">View previous runs</a>
         </header>
         <main>
           <section>
@@ -249,18 +291,26 @@ def render_run_report(run_result: Dict[str, Any]) -> str:
             {summary_table}
           </section>
           <section>
+            <h2>How to read the graphs</h2>
+            <p>Each of the three graphs is for one ammeter. The x-axis is the
+              measurement cycle, and each colored line is a separate run. Use
+              the legend dates to distinguish old and new results. The number
+              of runs shown is configurable from 1 to 5.</p>
+            <p class="note">These are randomized emulator readings, not
+              measurements from physical equipment. A change in the line does
+              not demonstrate physical measurement accuracy.</p>
+          </section>
+          <section>
             <h2>What do these numbers mean?</h2>
             <dl class="glossary">
-              <dt>Mean</dt><dd>The average of all readings.</dd>
+              <dt>Mean</dt><dd>The average of all readings in this run.</dd>
               <dt>Median</dt><dd>The middle reading after sorting the values.</dd>
               <dt>Standard deviation</dt>
-              <dd>How spread out readings are. Lower means more consistent readings
-                in this run; it does not prove greater accuracy.</dd>
+              <dd>How spread out readings are. Lower means more consistent
+                readings in this run; it does not prove greater accuracy.</dd>
               <dt>Minimum / Maximum</dt>
               <dd>The smallest and largest readings collected.</dd>
             </dl>
-            <p class="note">These are simulated emulator readings, not measurements
-              from physical equipment. Each graph uses its own vertical scale.</p>
           </section>
           {''.join(detail_sections)}
         </main>
@@ -268,58 +318,8 @@ def render_run_report(run_result: Dict[str, Any]) -> str:
     )
 
 
-def render_history_report(runs: List[Dict[str, Any]]) -> str:
-    rows = []
-    for run in reversed(runs):
-        run_id = _run_id(run)
-        status = escape(str(run.get("status", "unknown")).title())
-        cells = []
-        for ammeter_type in AMMETER_ORDER:
-            result = run.get("ammeters", {}).get(ammeter_type, {})
-            statistics = result.get("statistics")
-            mean = _format_number(
-                statistics.get("mean") if isinstance(statistics, dict) else None
-            )
-            deviation = _format_number(
-                statistics.get("standard_deviation")
-                if isinstance(statistics, dict)
-                else None
-            )
-            cells.append(f"<td>{mean} / {deviation} A</td>")
-        rows.append(
-            f'<tr><td><a href="{escape(run_id)}.html" title="{escape(run_id)}">'
-            f"{escape(run_id[:8])}</a></td>"
-            f"<td>{escape(str(run.get('started_at', 'N/A')))}</td>"
-            f'<td><span class="status {status.lower()}">{status}</span></td>'
-            f"{''.join(cells)}</tr>"
-        )
-
-    table = (
-        "<table><thead><tr><th>Run ID</th><th>Started (UTC)</th><th>Status</th>"
-        "<th>Greenlee mean / SD</th><th>ENTES mean / SD</th>"
-        "<th>CIRCUTOR mean / SD</th></tr></thead><tbody>"
-        + (
-            "".join(rows)
-            if rows
-            else '<tr><td colspan="6">No archived runs yet.</td></tr>'
-        )
-        + "</tbody></table>"
-    )
-    return _page(
-        "Ammeter run history",
-        f"""
-        <header>
-          <p class="eyebrow">Ammeter measurement archive</p>
-          <h1>Run history</h1>
-          <p>Compare the mean and standard deviation from previous runs.
-            These values describe simulated readings and do not rank accuracy.</p>
-        </header>
-        <main>{table}</main>
-        """,
-    )
-
-
 def _page(title: str, body: str) -> str:
+    plotly_library = get_plotlyjs()
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -335,7 +335,8 @@ def _page(title: str, body: str) -> str:
     section {{ background: #fff; border: 1px solid #d5dde3; border-radius: 8px; padding: 20px; }}
     h1, h2 {{ line-height: 1.2; }}
     .eyebrow {{ color: #475f73; font-size: .9rem; text-transform: uppercase; }}
-    table {{ width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }}
+    .table-wrap {{ width: 100%; max-width: 100%; overflow-x: auto; }}
+    table {{ width: 100%; border-collapse: collapse; }}
     th, td {{ border-bottom: 1px solid #d5dde3; padding: 10px 12px; text-align: left; white-space: nowrap; }}
     th {{ background: #edf2f5; }}
     .status {{ display: inline-block; border-radius: 999px; padding: 2px 10px; font-weight: 700; }}
@@ -343,19 +344,14 @@ def _page(title: str, body: str) -> str:
     .status.failed {{ color: #7f1d1d; background: #fee2e2; }}
     .status.unknown {{ color: #334155; background: #e2e8f0; }}
     .chart-figure {{ margin: 16px 0; }}
-    .chart {{ display: block; width: 100%; max-height: 360px; }}
+    .plotly-graph-div {{ width: 100%; }}
     figcaption {{ color: #475569; font-size: .95rem; }}
-    .axis {{ stroke: #536575; stroke-width: 1.5; }}
-    .axis-label {{ fill: #334155; font-size: 13px; }}
-    .readings-line {{ fill: none; stroke: #1769aa; stroke-width: 2; vector-effect: non-scaling-stroke; }}
-    .mean-line {{ stroke: #c2410c; stroke-width: 1.5; stroke-dasharray: 6 4; }}
-    .mean-label {{ fill: #9a3412; font-size: 13px; }}
-    .glossary {{ display: grid; grid-template-columns: minmax(150px, 1fr) 3fr; gap: 8px 16px; }}
-    .glossary dt {{ font-weight: 700; }}
-    .glossary dd {{ margin: 0; }}
     .note {{ border-left: 4px solid #1769aa; padding: 10px 14px; background: #eff6ff; }}
     .error {{ color: #7f1d1d; background: #fee2e2; padding: 10px; border-radius: 4px; }}
     .empty {{ color: #475569; font-style: italic; }}
+    .glossary {{ display: grid; grid-template-columns: minmax(150px, 1fr) 3fr; gap: 8px 16px; }}
+    .glossary dt {{ font-weight: 700; }}
+    .glossary dd {{ margin: 0; }}
     a {{ color: #075985; }}
     @media (max-width: 680px) {{
       header, main {{ padding: 14px; }}
@@ -364,6 +360,7 @@ def _page(title: str, body: str) -> str:
       .glossary dd {{ margin-bottom: 8px; }}
     }}
   </style>
+  <script type="text/javascript">{plotly_library}</script>
 </head>
 <body>
 {body}
@@ -372,32 +369,26 @@ def _page(title: str, body: str) -> str:
 """
 
 
-def generate_run_report(
+def generate_report(
     run_result: Dict[str, Any],
     output_directory: Union[str, Path],
 ) -> Path:
+    run_id = _run_id(run_result)
+    comparison_limit = _comparison_limit(run_result)
+    previous_runs = [
+        run for run in list_runs(output_directory) if _run_id(run) != run_id
+    ]
+    previous_runs.sort(key=lambda run: str(run.get("started_at", "")))
+    selected_previous = (
+        previous_runs[-(comparison_limit - 1) :] if comparison_limit > 1 else []
+    )
+    comparison_runs = selected_previous + [run_result]
+
     html_directory = _html_directory(output_directory)
     html_directory.mkdir(parents=True, exist_ok=True)
-    report_path = html_directory / f"{_run_id(run_result)}.html"
-    report_path.write_text(render_run_report(run_result), encoding="utf-8")
+    report_path = html_directory / "latest.html"
+    report_path.write_text(
+        render_run_report(run_result, comparison_runs),
+        encoding="utf-8",
+    )
     return report_path
-
-
-def generate_history_report(output_directory: Union[str, Path]) -> Path:
-    runs = list_runs(output_directory)
-    html_directory = _html_directory(output_directory)
-    html_directory.mkdir(parents=True, exist_ok=True)
-    for run in runs:
-        generate_run_report(run, output_directory)
-    report_path = html_directory / "history.html"
-    report_path.write_text(render_history_report(runs), encoding="utf-8")
-    return report_path
-
-
-def generate_reports(
-    run_result: Dict[str, Any],
-    output_directory: Union[str, Path],
-) -> Dict[str, Path]:
-    history_report = generate_history_report(output_directory)
-    run_report = _html_directory(output_directory) / f"{_run_id(run_result)}.html"
-    return {"run_report": run_report, "history_report": history_report}

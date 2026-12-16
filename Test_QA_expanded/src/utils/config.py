@@ -119,6 +119,16 @@ def validate_config(config: Dict[str, Any]) -> None:
         raise ValueError(
             "Enabled visualization must include 'measurements_by_sample'"
         )
+    history_runs = visualization.get("history_runs_to_compare")
+    if (
+        isinstance(history_runs, bool)
+        or not isinstance(history_runs, int)
+        or not 1 <= history_runs <= 5
+    ):
+        raise ValueError(
+            "analysis.visualization.history_runs_to_compare must be an integer "
+            "in 1..5"
+        )
 
     result_management = _require_mapping(
         config.get("result_management"), "result_management"

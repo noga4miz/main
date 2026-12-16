@@ -12,7 +12,7 @@ from uuid import uuid4
 import yaml
 
 from examples import run_tests
-from src.testing.html_report import render_history_report, render_run_report
+from src.testing.html_report import generate_report, render_run_report
 from src.testing.result_store import list_runs, load_run, save_run
 from src.testing.test_framework import AmmeterTestFramework, calculate_statistics
 from src.utils.config import load_config, validate_config
@@ -84,6 +84,12 @@ class ConfigurationTests(unittest.TestCase):
         config = copy.deepcopy(load_config())
         config["testing"]["sampling"]["total_duration_seconds"] = 10
         with self.assertRaisesRegex(ValueError, "Count mode"):
+            validate_config(config)
+
+    def test_history_comparison_limit_is_capped_at_five(self):
+        config = _count_mode_config()
+        config["analysis"]["visualization"]["history_runs_to_compare"] = 6
+        with self.assertRaisesRegex(ValueError, "in 1..5"):
             validate_config(config)
 
 
@@ -163,9 +169,10 @@ class ResultAndReportTests(unittest.TestCase):
         config = _count_mode_config()
         run = _run_result(config)
         report = render_run_report(run)
-        self.assertEqual(report.count('<svg class="chart"'), 3)
+        self.assertEqual(report.count('class="plotly-graph-div"'), 3)
         self.assertIn("What do these numbers mean?", report)
-        self.assertIn("Blue line: individual readings", report)
+        self.assertIn("Measurement cycle", report)
+        self.assertIn("Run start time (UTC)", report)
         self.assertIn("Mean", report)
         self.assertNotIn("actual rate", report)
 
@@ -177,13 +184,47 @@ class ResultAndReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "valid run ID"):
             render_run_report({"run_id": "../history"})
 
-    def test_history_links_archived_run_details(self):
+    def test_report_overlays_run_measurements_with_dates(self):
         config = _count_mode_config()
-        run = _run_result(config)
-        history = render_history_report([run])
-        self.assertIn(f'href="{run["run_id"]}.html"', history)
-        self.assertIn(run["run_id"][:8], history)
-        self.assertIn("Greenlee mean / SD", history)
+        first_run = _run_result(config)
+        first_run["started_at"] = "2026-01-01T00:00:00Z"
+        second_run = _run_result(config)
+        second_run["started_at"] = "2026-01-02T00:00:00Z"
+        later_readings = {
+            "greenlee": [0.3, 0.4, 0.5],
+            "entes": [30.0, 40.0, 50.0],
+            "circutor": [0.03, 0.04, 0.05],
+        }
+        for ammeter_type, readings in later_readings.items():
+            result = second_run["ammeters"][ammeter_type]
+            result["measurements"] = readings
+            result["statistics"] = calculate_statistics(readings)
+
+        report = render_run_report(second_run, [first_run, second_run])
+        self.assertEqual(report.count('class="plotly-graph-div"'), 3)
+        self.assertIn("2026-01-01 00:00:00Z", report)
+        self.assertIn("2026-01-02 00:00:00Z", report)
+        self.assertIn(first_run["run_id"][:8], report)
+        self.assertIn(second_run["run_id"][:8], report)
+
+    def test_report_uses_only_the_configured_number_of_recent_runs(self):
+        config = _count_mode_config()
+        config["analysis"]["visualization"]["history_runs_to_compare"] = 2
+        runs = []
+        for day in range(1, 4):
+            run = _run_result(config)
+            run["started_at"] = f"2026-01-0{day}T00:00:00Z"
+            runs.append(run)
+
+        with tempfile.TemporaryDirectory() as directory:
+            for run in runs:
+                save_run(run, directory)
+            report_path = generate_report(runs[-1], directory)
+            report = report_path.read_text(encoding="utf-8")
+            self.assertEqual(report.count('class="plotly-graph-div"'), 3)
+            self.assertNotIn("2026-01-01T00:00:00Z", report)
+            self.assertIn("2026-01-02 00:00:00Z", report)
+            self.assertIn("2026-01-03 00:00:00Z", report)
 
     def test_runner_archives_json_and_generates_html(self):
         config = _count_mode_config()
@@ -206,11 +247,13 @@ class ResultAndReportTests(unittest.TestCase):
             self.assertEqual(result["status"], "passed")
             json_path = Path(directory) / "json" / f"{result['run_id']}.json"
             self.assertTrue(json_path.is_file())
-            report_path = Path(directory) / "html" / f"{result['run_id']}.html"
-            history_path = Path(directory) / "html" / "history.html"
+            report_path = Path(directory) / "html" / "latest.html"
             self.assertTrue(report_path.is_file())
-            self.assertTrue(history_path.is_file())
-            self.assertIn(result["run_id"][:8], history_path.read_text(encoding="utf-8"))
+            self.assertIn(result["run_id"], report_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                list((Path(directory) / "html").glob("*.html")),
+                [report_path],
+            )
 
 
 if __name__ == "__main__":
