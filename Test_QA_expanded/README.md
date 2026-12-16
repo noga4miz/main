@@ -284,6 +284,24 @@ README and by running it:
 | `AmmeterTestFramework.run_test` was an empty stub and `config.yaml` had empty values. | Both were implemented (see the sections above). |
 | `requirements.txt` listed numpy, scipy, matplotlib, seaborn and pandas, none of which are needed. | Reduced to PyYAML and Plotly. |
 
+## Assumptions and requirement ambiguities
+
+The assignment leaves some points open. Each was resolved the simplest way
+that can be checked, and each can be changed in configuration or in one place
+in the code.
+
+| Open point | What we assumed | Where to change it |
+| --- | --- | --- |
+| What is a valid reading? The emulators are random, so no exact value can be expected. | A finite number inside a per-device range derived from the emulator's own formula: Greenlee 0.01-100 A (1-10 V / 0.1-100 ohm), ENTES 5-200 A (0.01-0.1 T x 500-2000), CIRCUTOR 0.001-0.1 A (ten 0.1-1.0 V samples x 1-10 ms). This is our reading of the task, not a stated requirement. | `ammeters.<name>.current_range_a` |
+| Are count, duration and frequency alternatives or combinable? | Count (optionally paced by a frequency) or duration with a frequency. Not count together with duration, which would conflict. | `testing.sampling` |
+| "Ensure precise timing" has no tolerance. | Samples follow an absolute schedule (no drift); the achieved rate is measured and stored with each result. No pass/fail tolerance is imposed. | `finalize`/sampling in `test_framework.py` |
+| When does a device or a run pass? | A device passes with at least two valid readings, no real failure and, in count mode, the full count. A run passes if all devices and the unit tests pass. Deliberately injected faults never fail a device. | `finalize_result` |
+| Which readings feed the statistics? | Passed readings only, with the sample standard deviation (n-1). | `_outcome_statistics` |
+| How is "comparison of historical results" shown? | A table of every statistic per run plus a graph overlay of up to five runs. | `analysis.visualization.history_runs_to_compare` |
+| "Relative accuracy" between ammeter types. | Not claimed. Accuracy needs a trusted reference measurement, which the task does not provide. The report offers precision (consistency) instead. | not applicable |
+| Load or capacity testing. | Not in the specification and not implemented; it would first need an agreed load metric and failure criterion. | see the work plan |
+| Supported platforms. | Linux with Python 3.14 was exercised; the code avoids newer syntax and OS-specific calls, but other versions and Windows or macOS were not run. | n/a |
+
 ## Design decisions and scope
 
 - The supplied `AmmeterTestFramework` is completed and reused; this project
