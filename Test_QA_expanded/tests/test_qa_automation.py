@@ -1,6 +1,7 @@
 import copy
 import io
 import json
+import socket
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -12,6 +13,7 @@ from uuid import uuid4
 import yaml
 
 from Ammeters.client import request_current_from_ammeter
+import main as ammeter_main
 from main import start_emulators
 from examples import run_tests
 from src.testing.html_report import (
@@ -195,6 +197,21 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(result["maximum"], 3.0)
         with self.assertRaisesRegex(ValueError, "At least two"):
             calculate_statistics([1.0])
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_run_reports_all_known_value_statistics(self, request_current):
+        request_current.side_effect = [0.1, 0.2, 0.3, 0.4, 0.5]
+        config = _count_mode_config()
+        config["testing"]["sampling"]["measurements_count"] = 5
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+        passed = framework.run_test("greenlee")["statistics"]["passed"]
+        self.assertAlmostEqual(passed["mean"], 0.3)
+        self.assertAlmostEqual(passed["median"], 0.3)
+        self.assertAlmostEqual(passed["standard_deviation"], 0.158113883, places=8)
+        self.assertEqual(passed["minimum"], 0.1)
+        self.assertEqual(passed["maximum"], 0.5)
+        self.assertEqual((passed["count"], passed["numeric_count"]), (5, 5))
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_count_run_collects_configured_samples(self, request_current):
@@ -402,6 +419,77 @@ class MeasurementTests(unittest.TestCase):
             2.0,
         )
         self.assertAlmostEqual(result["sampling"]["elapsed_seconds"], 1.0)
+
+
+def _free_port():
+    with socket.socket() as probe:
+        probe.bind(("localhost", 0))
+        return probe.getsockname()[1]
+
+
+class LiveEmulatorTests(unittest.TestCase):
+    """Runs the real emulators on free ports; no mocked sockets."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.config = _count_mode_config()
+        cls.config["testing"]["sampling"]["measurements_count"] = 5
+        for settings in cls.config["ammeters"].values():
+            settings["port"] = _free_port()
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.directory.cleanup)
+        cls.config_path = _write_config(cls.directory.name, cls.config)
+        with redirect_stdout(io.StringIO()):
+            ammeter_main.main(cls.config_path)
+
+    def test_main_returns_a_reading_for_every_ammeter(self):
+        with patch.object(ammeter_main, "start_emulators") as already_running:
+            already_running.return_value = {
+                name: (settings["port"], settings["command"].encode("utf-8"))
+                for name, settings in self.config["ammeters"].items()
+            }
+            with redirect_stdout(io.StringIO()):
+                readings = ammeter_main.main(self.config_path)
+        self.assertEqual(set(readings), {"greenlee", "entes", "circutor"})
+        for name, value in readings.items():
+            lower, upper = self.config["ammeters"][name]["current_range_a"]
+            self.assertIsInstance(value, float)
+            self.assertTrue(lower <= value <= upper, f"{name}: {value}")
+
+    def test_framework_samples_every_live_ammeter(self):
+        framework = AmmeterTestFramework(self.config_path)
+        for name in self.config["ammeters"]:
+            with self.subTest(ammeter=name):
+                with redirect_stdout(io.StringIO()):
+                    result = framework.run_test(name)
+                self.assertEqual(result["status"], "passed")
+                self.assertEqual(result["sampling"]["attempted_count"], 5)
+                self.assertEqual(result["statistics"]["passed"]["count"], 5)
+
+    def test_live_ammeter_rejects_wrong_command_explicitly(self):
+        config = copy.deepcopy(self.config)
+        config["ammeters"]["greenlee"]["command"] = "MEASURE_WRONG"
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+        with redirect_stdout(io.StringIO()):
+            result = framework.run_test("greenlee")
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["statistics"]["failed"]["count"], 5)
+        self.assertIn(
+            "invalid measurement", result["measurements"][0]["error"]["message"]
+        )
+
+    def test_live_ammeter_unreachable_port_is_recorded(self):
+        config = copy.deepcopy(self.config)
+        config["ammeters"]["greenlee"]["port"] = _free_port()
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+        result = framework.run_test("greenlee")
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["statistics"]["failed"]["numeric_count"], 0)
+        self.assertEqual(
+            result["measurements"][0]["error"]["type"], "ConnectionRefusedError"
+        )
 
 
 class ResultAndReportTests(unittest.TestCase):

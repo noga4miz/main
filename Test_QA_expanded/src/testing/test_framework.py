@@ -36,17 +36,13 @@ def _outcome_statistics(
         "minimum": None,
         "maximum": None,
     }
-    if numeric_count:
-        summary.update(
-            {
-                "mean": statistics.mean(measurements),
-                "median": statistics.median(measurements),
-                "minimum": min(measurements),
-                "maximum": max(measurements),
-            }
-        )
     if numeric_count >= 2:
-        summary["standard_deviation"] = statistics.stdev(measurements)
+        summary.update(calculate_statistics(measurements))
+    elif numeric_count == 1:
+        value = measurements[0]
+        summary.update(
+            {"mean": value, "median": value, "minimum": value, "maximum": value}
+        )
     return summary
 
 

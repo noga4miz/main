@@ -189,13 +189,14 @@ python -m unittest discover -s tests -v
 | Measurement request and connection | Mocked valid request for each of Greenlee, ENTES, and CIRCUTOR; client parsing test; unavailable-device test for all three | Configured port/command is used; numeric responses parse; empty/error responses and connection failures are explicit |
 | Configured number of samples | Count-mode test for all three devices; failed samples are also tested | Exactly the configured number of attempts is recorded, including failed attempts |
 | Sampling timing | Deterministic duration/frequency test and duration-mode integration test | Samples follow the configured interval and the run covers the configured duration |
-| Statistics | Known-value mean, median, sample standard deviation, minimum, and maximum test; pass/fail groups checked separately | Every reported statistic matches its expected value; sample deviation requires at least two numeric values |
+| Statistics | Known-value mean, median, sample standard deviation, minimum, and maximum test, both on the helper and on a full run; pass/fail groups checked separately | Every reported statistic matches its expected value; sample deviation requires at least two numeric values |
 | Saving and retrieving results | JSON round-trip, unique IDs, duplicate protection, and filename/ID validation | Archived run loads back with the same data and is discoverable in history |
 | Error handling | Out-of-range reading, connection failure, wrong emulator command, invalid port, and invalid simulated-failure count | Failures are explicit in the result or validation error; the requested sampling plan continues where possible |
 
-These are automated unit tests; device communication is mocked in the
-per-device cases so the suite is repeatable and does not depend on ports being
-free. A separate live emulator campaign was also run manually.
+Most tests mock device communication so they are repeatable. A
+`LiveEmulatorTests` group starts the real emulators on free ports and checks
+`main.main()`, sampling all three devices, a wrong command, and an unreachable
+port end to end.
 
 ## Fixes to the supplied code
 
