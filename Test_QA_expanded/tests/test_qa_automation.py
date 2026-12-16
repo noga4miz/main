@@ -1,0 +1,199 @@
+import copy
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from uuid import uuid4
+
+import yaml
+
+from examples import run_tests
+from src.testing.html_report import render_history_report, render_run_report
+from src.testing.result_store import list_runs, load_run, save_run
+from src.testing.test_framework import AmmeterTestFramework, calculate_statistics
+from src.utils.config import load_config, validate_config
+
+
+def _device_result(config, ammeter_type):
+    readings = {
+        "greenlee": [0.2, 0.3, 0.4],
+        "entes": [20.0, 30.0, 40.0],
+        "circutor": [0.02, 0.03, 0.04],
+    }[ammeter_type]
+    return {
+        "ammeter_type": ammeter_type,
+        "status": "passed",
+        "sampling": {
+            "mode": config["testing"]["sampling"]["mode"],
+            "requested_count": 3,
+            "total_duration_seconds": None,
+            "sampling_frequency_hz": None,
+            "collected_count": len(readings),
+            "elapsed_seconds": 1.0,
+            "actual_sampling_frequency_hz": 2.0,
+        },
+        "measurements": readings,
+        "sample_times_seconds": [0.0, 0.5, 1.0],
+        "statistics": calculate_statistics(readings),
+        "error": None,
+    }
+
+
+def _run_result(config):
+    return {
+        "schema_version": 1,
+        "run_id": str(uuid4()),
+        "started_at": "2026-01-01T00:00:00Z",
+        "finished_at": "2026-01-01T00:00:01Z",
+        "status": "passed",
+        "configuration": config,
+        "ammeters": {
+            name: _device_result(config, name)
+            for name in ("greenlee", "entes", "circutor")
+        },
+        "error": None,
+    }
+
+
+class ConfigurationTests(unittest.TestCase):
+    def test_default_configuration_contains_all_devices(self):
+        config = load_config()
+        self.assertEqual(set(config["ammeters"]), {"greenlee", "entes", "circutor"})
+
+    def test_count_mode_rejects_duration_settings(self):
+        config = copy.deepcopy(load_config())
+        config["testing"]["sampling"]["total_duration_seconds"] = 10
+        with self.assertRaisesRegex(ValueError, "Count mode"):
+            validate_config(config)
+
+
+class MeasurementTests(unittest.TestCase):
+    def test_statistics_use_sample_standard_deviation(self):
+        result = calculate_statistics([1.0, 2.0, 3.0])
+        self.assertEqual(result["mean"], 2.0)
+        self.assertEqual(result["median"], 2.0)
+        self.assertEqual(result["standard_deviation"], 1.0)
+        self.assertEqual(result["minimum"], 1.0)
+        self.assertEqual(result["maximum"], 3.0)
+        with self.assertRaisesRegex(ValueError, "At least two"):
+            calculate_statistics([1.0])
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_count_run_collects_configured_samples(self, request_current):
+        request_current.side_effect = [0.2, 0.3, 0.4]
+        result = AmmeterTestFramework().run_test("greenlee")
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["measurements"], [0.2, 0.3, 0.4])
+        self.assertEqual(result["sampling"]["collected_count"], 3)
+        self.assertAlmostEqual(result["statistics"]["mean"], 0.3)
+        self.assertEqual(request_current.call_count, 3)
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_out_of_range_measurement_fails_explicitly(self, request_current):
+        request_current.return_value = 1000.0
+        result = AmmeterTestFramework().run_test("greenlee")
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("outside the configured range", result["error"]["message"])
+        self.assertEqual(result["measurements"], [])
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_duration_mode_collects_readings(self, request_current):
+        config = copy.deepcopy(load_config())
+        sampling = config["testing"]["sampling"]
+        sampling["mode"] = "duration"
+        sampling["measurements_count"] = None
+        sampling["total_duration_seconds"] = 0.05
+        sampling["sampling_frequency_hz"] = 40
+        request_current.return_value = 0.25
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "config.yaml"
+            config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+            framework = AmmeterTestFramework(config_path)
+        result = framework.run_test("greenlee")
+        self.assertEqual(result["status"], "passed")
+        self.assertGreaterEqual(result["sampling"]["collected_count"], 2)
+        self.assertGreater(result["sampling"]["actual_sampling_frequency_hz"], 0)
+
+
+class ResultAndReportTests(unittest.TestCase):
+    def test_json_run_round_trip_and_duplicate_protection(self):
+        config = load_config()
+        run = _run_result(config)
+        with tempfile.TemporaryDirectory() as directory:
+            path = save_run(run, directory)
+            self.assertEqual(load_run(run["run_id"], directory), run)
+            self.assertEqual(list_runs(directory), [run])
+            with self.assertRaises(FileExistsError):
+                save_run(run, directory)
+            self.assertTrue(path.is_file())
+
+    def test_json_history_rejects_filename_run_id_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            json_directory = Path(directory) / "json"
+            json_directory.mkdir()
+            archived_run = {"run_id": str(uuid4())}
+            mismatched_path = json_directory / f"{uuid4()}.json"
+            mismatched_path.write_text(json.dumps(archived_run), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "does not match archive filename"):
+                list_runs(directory)
+
+    def test_html_report_explains_metrics_and_shows_all_graphs(self):
+        config = load_config()
+        run = _run_result(config)
+        report = render_run_report(run)
+        self.assertEqual(report.count('<svg class="chart"'), 3)
+        self.assertIn("What do these numbers mean?", report)
+        self.assertIn("Blue line: individual readings", report)
+        self.assertIn("Mean", report)
+        self.assertNotIn("actual rate", report)
+
+        run["ammeters"]["greenlee"]["sampling"]["mode"] = "duration"
+        duration_report = render_run_report(run)
+        self.assertIn("measured rate 2.000000 readings/second", duration_report)
+
+    def test_html_report_rejects_invalid_run_id(self):
+        with self.assertRaisesRegex(ValueError, "valid run ID"):
+            render_run_report({"run_id": "../history"})
+
+    def test_history_links_archived_run_details(self):
+        config = load_config()
+        run = _run_result(config)
+        history = render_history_report([run])
+        self.assertIn(f'href="{run["run_id"]}.html"', history)
+        self.assertIn(run["run_id"][:8], history)
+        self.assertIn("Greenlee mean / SD", history)
+
+    def test_runner_archives_json_and_generates_html(self):
+        config = copy.deepcopy(load_config())
+        with tempfile.TemporaryDirectory() as directory:
+            config["result_management"]["output_directory"] = directory
+            framework = SimpleNamespace(
+                config=config,
+                run_test=lambda name: _device_result(config, name),
+            )
+            with patch.object(
+                run_tests, "AmmeterTestFramework", return_value=framework
+            ):
+                with patch.object(
+                    run_tests, "start_emulators"
+                ) as start_emulators:
+                    with redirect_stdout(io.StringIO()):
+                        result = run_tests.main()
+
+            start_emulators.assert_called_once_with(config)
+            self.assertEqual(result["status"], "passed")
+            json_path = Path(directory) / "json" / f"{result['run_id']}.json"
+            self.assertTrue(json_path.is_file())
+            report_path = Path(directory) / "html" / f"{result['run_id']}.html"
+            history_path = Path(directory) / "html" / "history.html"
+            self.assertTrue(report_path.is_file())
+            self.assertTrue(history_path.is_file())
+            self.assertIn(result["run_id"][:8], history_path.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()
