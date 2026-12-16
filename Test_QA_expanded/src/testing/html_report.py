@@ -54,7 +54,12 @@ def _sampling_description(run_result: Dict[str, Any]) -> str:
         "sampling", {}
     )
     if sampling.get("mode") == "count":
-        return f"{sampling.get('measurements_count', 'N/A')} readings per ammeter"
+        description = (
+            f"{sampling.get('measurements_count', 'N/A')} readings per ammeter"
+        )
+        if sampling.get("sampling_frequency_hz") is not None:
+            description += f" at {sampling['sampling_frequency_hz']} Hz"
+        return description
     if sampling.get("mode") == "duration":
         return (
             f"{sampling.get('total_duration_seconds', 'N/A')} seconds at "

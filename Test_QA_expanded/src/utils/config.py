@@ -40,12 +40,15 @@ def validate_config(config: Dict[str, Any]) -> None:
                 "testing.sampling.measurements_count must be an integer of at least 2 "
                 "in count mode"
             )
-        if (
-            sampling.get("total_duration_seconds") is not None
-            or sampling.get("sampling_frequency_hz") is not None
-        ):
+        if sampling.get("total_duration_seconds") is not None:
             raise ValueError(
-                "Count mode cannot also define duration or sampling frequency"
+                "Count mode cannot also define total_duration_seconds; "
+                "the duration follows from the count and the frequency"
+            )
+        if sampling.get("sampling_frequency_hz") is not None:
+            _require_positive_number(
+                sampling["sampling_frequency_hz"],
+                "testing.sampling.sampling_frequency_hz",
             )
     elif mode == "duration":
         if sampling.get("measurements_count") is not None:

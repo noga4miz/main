@@ -115,7 +115,13 @@ class AmmeterTestFramework:
         started = time.monotonic()
         try:
             if mode == "count":
-                for _ in range(requested_count):
+                frequency = sampling["sampling_frequency_hz"]
+                interval = 1.0 / frequency if frequency else 0.0
+                for index in range(requested_count):
+                    if interval:
+                        delay = started + index * interval - time.monotonic()
+                        if delay > 0:
+                            time.sleep(delay)
                     self._collect_one(
                         result,
                         settings,

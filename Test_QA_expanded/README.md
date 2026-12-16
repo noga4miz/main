@@ -71,8 +71,10 @@ numeric readings when called from Python.
 Edit [`config/config.yaml`](config/config.yaml). Sampling has two explicit
 modes:
 
-- `count`: set `measurements_count` to an integer of at least 2. Set duration
-  and frequency to `null`.
+- `count`: set `measurements_count` to an integer of at least 2 and leave
+  `total_duration_seconds` as `null`. Leave `sampling_frequency_hz` as `null`
+  to sample as fast as the device answers, or set a positive frequency to
+  pace the samples (for example 50 readings at 2 Hz takes about 25 seconds).
 - `duration`: set `total_duration_seconds` and `sampling_frequency_hz` to
   positive values. Set `measurements_count` to `null`.
 

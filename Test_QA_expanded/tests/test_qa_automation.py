@@ -421,6 +421,49 @@ class MeasurementTests(unittest.TestCase):
         self.assertAlmostEqual(result["sampling"]["elapsed_seconds"], 1.0)
 
 
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_count_mode_with_frequency_paces_the_configured_count(
+        self, request_current
+    ):
+        config = _count_mode_config()
+        sampling = config["testing"]["sampling"]
+        sampling["measurements_count"] = 5
+        sampling["sampling_frequency_hz"] = 2.0
+        validate_config(config)
+        request_current.return_value = 0.25
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+
+        class FakeClock:
+            now = 0.0
+
+            def monotonic(self):
+                return self.now
+
+            def sleep(self, seconds):
+                self.now += seconds
+
+        clock = FakeClock()
+        fake_time = SimpleNamespace(monotonic=clock.monotonic, sleep=clock.sleep)
+        with patch("src.testing.test_framework.time", fake_time):
+            result = framework.run_test("greenlee")
+
+        self.assertEqual(result["sampling"]["attempted_count"], 5)
+        self.assertEqual(
+            [round(m["sample_time_seconds"], 6) for m in result["measurements"]],
+            [0.0, 0.5, 1.0, 1.5, 2.0],
+        )
+        self.assertAlmostEqual(
+            result["sampling"]["actual_sampling_frequency_hz"], 2.0
+        )
+
+    def test_count_mode_rejects_non_positive_frequency(self):
+        config = _count_mode_config()
+        config["testing"]["sampling"]["sampling_frequency_hz"] = 0
+        with self.assertRaisesRegex(ValueError, "sampling_frequency_hz"):
+            validate_config(config)
+
+
 def _free_port():
     with socket.socket() as probe:
         probe.bind(("localhost", 0))

@@ -29,7 +29,7 @@ manual check.
 | R1 | `main.py` works and returns data (L9-10) | Done | `LiveEmulatorTests` calls `main.main()` against real emulators. |
 | R2 | Document installed libraries (L11) | Done | README and `requirements.txt`. |
 | R3 | Unified API for three ammeters, consistent results (L63-66) | Done | Mocked per-device tests plus live emulator tests. |
-| R4 | Configurable count, duration and frequency, precise timing (L68-73) | Partial | Modes are mutually exclusive; count mode is unpaced, so "N samples at F Hz" is impossible. Task T6. |
+| R4 | Configurable count, duration and frequency, precise timing (L68-73) | Done | Count mode accepts an optional frequency; duration mode uses duration plus frequency. Timing is tested with a fake clock and was measured live at 4.999 Hz for 5 Hz. |
 | R5 | Mean, median, standard deviation, min, max (L75-81) | Done | The pipeline now uses `calculate_statistics`; a run-level known-value test checks all five. |
 | R6 | Unique run ID (L88) | Done | UUID4 plus duplicate protection. |
 | R7 | Metadata storage (L89) | Done | Timestamps, status, configuration snapshot. |
@@ -120,7 +120,7 @@ Small, low-risk tasks first; each is one commit and updates the tracker above.
 3. T4 (done): Automated proof for `main.py`, live emulator integration, and real
    statistics (R1, R3, R5).
 4. T5: Curated sample results in the repository (R13).
-5. T6: Count mode with a configured sampling frequency (R4).
+5. T6 (done): Count mode with a configured sampling frequency (R4).
 6. T7: Redesigned HTML report (R15, R8, R10): real vs simulated failures,
    mean and standard-deviation band instead of a "projection", run-comparison
    table.
