@@ -70,14 +70,13 @@ def _error_simulation_description(run_result: Dict[str, Any]) -> str:
     )
     if not simulation.get("enabled", False):
         return "Disabled"
-    rate = simulation.get("failure_rate", 0.0)
+    rate = simulation.get("failure_percentage", 0)
     if (
         isinstance(rate, bool)
-        or not isinstance(rate, (int, float))
-        or not math.isfinite(rate)
+        or not isinstance(rate, int)
     ):
         return "Enabled"
-    return f"Enabled · {rate:.0%} simulated failure chance per in-range reading"
+    return f"Enabled · {rate}% simulated failure chance per in-range reading"
 
 
 def _comparison_limit(run_result: Dict[str, Any]) -> int:

@@ -148,6 +148,9 @@ class AmmeterTestFramework:
                             (completed_at - next_sample) // interval
                         ) + 1
                         next_sample += missed_intervals * interval
+                remaining = deadline - time.monotonic()
+                if remaining > 0:
+                    time.sleep(remaining)
         except (OSError, ValueError) as exc:
             result["status"] = "failed"
             result["error"] = {
@@ -241,6 +244,7 @@ class AmmeterTestFramework:
                 or not isinstance(current, (int, float))
                 or not math.isfinite(current)
             ):
+                current = None
                 raise ValueError("Ammeter response must be a finite number")
             if not lower_bound <= current <= upper_bound:
                 error = {
@@ -254,15 +258,15 @@ class AmmeterTestFramework:
                 simulation = self.config["testing"].get("error_simulation", {})
                 if (
                     simulation.get("enabled", False)
-                    and self._error_random.random()
-                    < simulation.get("failure_rate", 0.0)
+                    and self._error_random.randrange(100)
+                    < simulation.get("failure_percentage", 0)
                 ):
                     error = {
                         "type": "SimulatedMeasurementFailure",
                         "message": (
                             "Simulated measurement failure "
                             f"(configured rate: "
-                            f"{simulation['failure_rate']:.0%})"
+                            f"{simulation['failure_percentage']}%)"
                         ),
                     }
         except (OSError, ValueError) as exc:

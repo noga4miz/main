@@ -6,7 +6,7 @@ testing:
     sampling_frequency_hz: null
   error_simulation:
     enabled: true
-    failure_rate: 0.05
+    failure_percentage: 5
 
 ammeters:
   greenlee:

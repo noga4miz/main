@@ -74,6 +74,10 @@ modes:
 - `duration`: set `total_duration_seconds` and `sampling_frequency_hz` to
   positive values. Set `measurements_count` to `null`.
 
+The requested sample count is an integer. Current measurements themselves are
+numeric amperes and can be decimal values; the assignment does not require
+rounding readings to whole amperes.
+
 The current configuration requests 50 attempts per ammeter. The configuration
 also holds the device ports, exact emulator commands, and valid current ranges.
 Its `testing.error_simulation` section deliberately marks a configurable
@@ -85,8 +89,14 @@ disable simulated failures:
 testing:
   error_simulation:
     enabled: true
-    failure_rate: 0.05
+    failure_percentage: 5
 ```
+
+`measurements_count` is an integer because it counts attempts. `failure_percentage`
+is also configured as a whole number from `0` to `100` because it is a
+percentage; for example, `5` means a 5% chance, not 5 failed readings out of
+50. The number of simulated failures in a run is random and is not guaranteed
+to equal exactly 5% of attempts.
 
 The simulation does not alter the numeric reading. It marks that attempt as a
 simulated failure, records the reason, and continues the rest of the sampling
@@ -164,9 +174,20 @@ The focused checks use `unittest` and do not require live emulator servers:
 python -m unittest discover -s tests -v
 ```
 
-They cover configuration validation, both sampling modes, statistics and
-measurement bounds, JSON persistence, HTML content, and the complete runner's
-archive/report workflow.
+### Requirement-to-test coverage
+
+| What is checked | Test coverage | Success condition |
+| --- | --- | --- |
+| Measurement request and connection | Mocked valid request for each of Greenlee, ENTES, and CIRCUTOR; client parsing test; unavailable-device test for all three | Configured port/command is used; numeric responses parse; empty/error responses and connection failures are explicit |
+| Configured number of samples | Count-mode test for all three devices; failed samples are also tested | Exactly the configured number of attempts is recorded, including failed attempts |
+| Sampling timing | Deterministic duration/frequency test and duration-mode integration test | Samples follow the configured interval and the run covers the configured duration |
+| Statistics | Known-value mean, median, sample standard deviation, minimum, and maximum test; pass/fail groups checked separately | Every reported statistic matches its expected value; sample deviation requires at least two numeric values |
+| Saving and retrieving results | JSON round-trip, unique IDs, duplicate protection, and filename/ID validation | Archived run loads back with the same data and is discoverable in history |
+| Error handling | Out-of-range reading, connection failure, wrong emulator command, invalid port, and invalid error-simulation percentage | Failures are explicit in the result or validation error; the requested sampling plan continues where possible |
+
+These are automated unit tests; device communication is mocked in the
+per-device cases so the suite is repeatable and does not depend on ports being
+free. A separate live emulator campaign was also run manually.
 
 ## Design decisions and scope
 

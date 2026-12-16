@@ -11,6 +11,8 @@ from uuid import uuid4
 
 import yaml
 
+from Ammeters.client import request_current_from_ammeter
+from main import start_emulators
 from examples import run_tests
 from src.testing.html_report import (
     _linear_projection,
@@ -118,20 +120,71 @@ class ConfigurationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Count mode"):
             validate_config(config)
 
+    def test_measurement_count_must_be_an_integer(self):
+        config = _count_mode_config()
+        for invalid_count in (True, 50.0, 1):
+            with self.subTest(invalid_count=invalid_count):
+                config["testing"]["sampling"]["measurements_count"] = invalid_count
+                with self.assertRaisesRegex(ValueError, "measurements_count"):
+                    validate_config(config)
+
     def test_history_comparison_limit_is_capped_at_five(self):
         config = _count_mode_config()
         config["analysis"]["visualization"]["history_runs_to_compare"] = 6
         with self.assertRaisesRegex(ValueError, "in 1..5"):
             validate_config(config)
 
-    def test_error_simulation_rate_must_be_between_zero_and_one(self):
+    def test_error_simulation_percentage_must_be_integer_in_range(self):
         config = _count_mode_config()
-        config["testing"]["error_simulation"]["failure_rate"] = 1.1
-        with self.assertRaisesRegex(ValueError, "failure_rate"):
+        for invalid_percentage in (-1, 101, 5.0, True):
+            with self.subTest(invalid_percentage=invalid_percentage):
+                config["testing"]["error_simulation"][
+                    "failure_percentage"
+                ] = invalid_percentage
+                with self.assertRaisesRegex(ValueError, "failure_percentage"):
+                    validate_config(config)
+        for valid_percentage in (0, 100):
+            with self.subTest(valid_percentage=valid_percentage):
+                config["testing"]["error_simulation"][
+                    "failure_percentage"
+                ] = valid_percentage
+                validate_config(config)
+
+    def test_invalid_port_is_rejected(self):
+        config = _count_mode_config()
+        config["ammeters"]["greenlee"]["port"] = 0
+        with self.assertRaisesRegex(ValueError, "port must be in"):
             validate_config(config)
+
+    def test_emulator_command_must_match_device(self):
+        config = _count_mode_config()
+        config["ammeters"]["greenlee"]["command"] = "WRONG_COMMAND"
+        with self.assertRaisesRegex(ValueError, "does not match its emulator"):
+            start_emulators(config)
 
 
 class MeasurementTests(unittest.TestCase):
+    @patch("Ammeters.client.socket")
+    def test_client_parses_numeric_responses_and_rejects_errors(
+        self, socket_factory
+    ):
+        client_socket = socket_factory.return_value.__enter__.return_value
+        client_socket.recv.return_value = b"12.5"
+        self.assertEqual(
+            request_current_from_ammeter(5001, b"MEASURE"),
+            12.5,
+        )
+        client_socket.connect.assert_called_with(("localhost", 5001))
+        client_socket.sendall.assert_called_with(b"MEASURE")
+
+        client_socket.recv.return_value = b"ERROR: unsupported command"
+        with self.assertRaisesRegex(ValueError, "invalid measurement"):
+            request_current_from_ammeter(5001, b"WRONG")
+
+        client_socket.recv.return_value = b""
+        with self.assertRaisesRegex(ConnectionError, "returned no data"):
+            request_current_from_ammeter(5001, b"MEASURE")
+
     def test_statistics_use_sample_standard_deviation(self):
         result = calculate_statistics([1.0, 2.0, 3.0])
         self.assertEqual(result["mean"], 2.0)
@@ -159,6 +212,38 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(result["sampling"]["attempted_count"], 3)
         self.assertAlmostEqual(result["statistics"]["passed"]["mean"], 0.3)
         self.assertEqual(request_current.call_count, 3)
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_measurement_request_works_for_every_ammeter(self, request_current):
+        config = _count_mode_config()
+        valid_readings = {
+            "greenlee": 0.5,
+            "entes": 50.0,
+            "circutor": 0.05,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+
+        for name, value in valid_readings.items():
+            with self.subTest(ammeter=name):
+                request_current.reset_mock(return_value=True, side_effect=True)
+                request_current.return_value = value
+                result = framework.run_test(name)
+                self.assertEqual(result["status"], "passed")
+                self.assertEqual(result["sampling"]["attempted_count"], 3)
+                self.assertEqual(result["statistics"]["passed"]["count"], 3)
+                self.assertTrue(
+                    all(
+                        measurement["status"] == "passed"
+                        for measurement in result["measurements"]
+                    )
+                )
+                settings = config["ammeters"][name]
+                self.assertEqual(
+                    request_current.call_args_list[0].args,
+                    (settings["port"], settings["command"].encode("utf-8")),
+                )
+                self.assertEqual(request_current.call_count, 3)
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_out_of_range_measurement_fails_explicitly(self, request_current):
@@ -191,21 +276,45 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(request_current.call_count, 3)
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_connection_errors_are_recorded_for_all_devices(self, request_current):
+        config = _count_mode_config()
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+
+        for name in config["ammeters"]:
+            with self.subTest(ammeter=name):
+                request_current.reset_mock()
+                request_current.side_effect = ConnectionError("device unavailable")
+                result = framework.run_test(name, measurements_count=3)
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual(result["sampling"]["attempted_count"], 3)
+                self.assertEqual(result["statistics"]["failed"]["count"], 3)
+                self.assertEqual(result["statistics"]["failed"]["numeric_count"], 0)
+                self.assertTrue(
+                    all(item["value"] is None for item in result["measurements"])
+                )
+                self.assertEqual(
+                    [item["error"]["type"] for item in result["measurements"]],
+                    ["ConnectionError"] * 3,
+                )
+                self.assertEqual(request_current.call_count, 3)
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_configured_error_simulation_marks_selected_points_failed(
         self, request_current
     ):
         config = _count_mode_config()
         config["testing"]["error_simulation"] = {
             "enabled": True,
-            "failure_rate": 0.1,
+            "failure_percentage": 50,
         }
         request_current.return_value = 0.25
         with tempfile.TemporaryDirectory() as directory:
             framework = AmmeterTestFramework(_write_config(directory, config))
         with patch.object(
             framework._error_random,
-            "random",
-            side_effect=[0.01, 0.9, 0.02],
+            "randrange",
+            side_effect=[1, 90, 2],
         ):
             result = framework.run_test("greenlee")
         self.assertEqual(result["status"], "failed")
@@ -232,6 +341,44 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(result["status"], "passed")
         self.assertGreaterEqual(result["sampling"]["collected_count"], 2)
         self.assertGreater(result["sampling"]["actual_sampling_frequency_hz"], 0)
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_duration_sampling_uses_configured_schedule_and_duration(
+        self, request_current
+    ):
+        config = _count_mode_config()
+        sampling = config["testing"]["sampling"]
+        sampling["mode"] = "duration"
+        sampling["measurements_count"] = None
+        sampling["total_duration_seconds"] = 1.0
+        sampling["sampling_frequency_hz"] = 2.0
+        request_current.return_value = 0.25
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+
+        class FakeClock:
+            now = 0.0
+
+            def monotonic(self):
+                return self.now
+
+            def sleep(self, seconds):
+                self.now += seconds
+
+        clock = FakeClock()
+        fake_time = SimpleNamespace(
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        )
+        with patch("src.testing.test_framework.time", fake_time):
+            result = framework.run_test("greenlee")
+
+        self.assertEqual(result["sampling"]["collected_count"], 2)
+        self.assertAlmostEqual(
+            result["sampling"]["actual_sampling_frequency_hz"],
+            2.0,
+        )
+        self.assertAlmostEqual(result["sampling"]["elapsed_seconds"], 1.0)
 
 
 class ResultAndReportTests(unittest.TestCase):
@@ -380,15 +527,22 @@ class ResultAndReportTests(unittest.TestCase):
                     run_tests, "start_emulators"
                 ) as start_emulators:
                     with redirect_stdout(io.StringIO()):
-                        result = run_tests.main()
+                        results = [run_tests.main(), run_tests.main()]
 
-            start_emulators.assert_called_once_with(config)
-            self.assertEqual(result["status"], "passed")
-            json_path = Path(directory) / "json" / f"{result['run_id']}.json"
-            self.assertTrue(json_path.is_file())
+            self.assertEqual(start_emulators.call_count, 2)
+            self.assertEqual(
+                [result["status"] for result in results],
+                ["passed", "passed"],
+            )
+            run_ids = [result["run_id"] for result in results]
+            self.assertNotEqual(run_ids[0], run_ids[1])
+            self.assertEqual(len(list_runs(directory)), 2)
+            for run_id in run_ids:
+                json_path = Path(directory) / "json" / f"{run_id}.json"
+                self.assertTrue(json_path.is_file())
             report_path = Path(directory) / "html" / "latest.html"
             self.assertTrue(report_path.is_file())
-            self.assertIn(result["run_id"], report_path.read_text(encoding="utf-8"))
+            self.assertIn(run_ids[-1], report_path.read_text(encoding="utf-8"))
             self.assertEqual(
                 list((Path(directory) / "html").glob("*.html")),
                 [report_path],
