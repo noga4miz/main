@@ -1,5 +1,7 @@
+import argparse
 from datetime import datetime, timezone
-from typing import Any, Dict
+from pathlib import Path
+from typing import Any, Dict, Optional, Union
 from uuid import uuid4
 
 from main import start_emulators
@@ -12,8 +14,8 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def main() -> Dict[str, Any]:
-    framework = AmmeterTestFramework()
+def main(config_path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
+    framework = AmmeterTestFramework(config_path)
     run_id = str(uuid4())
     started_at = _utc_now()
     results = {}
@@ -100,6 +102,11 @@ def main() -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
-    test_results = main()
+    parser = argparse.ArgumentParser(description="Run the ammeter test campaign.")
+    parser.add_argument(
+        "--config",
+        help="configuration file (default: config/config.yaml)",
+    )
+    test_results = main(parser.parse_args().config)
     if test_results["status"] != "passed":
         raise SystemExit(1)

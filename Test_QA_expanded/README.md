@@ -177,6 +177,20 @@ generated with every table and a notice in place of the graphs.
 The JSON archive can also be accessed from Python using `save_run`, `load_run`,
 `list_runs`, and `load_runs` in `src.testing.result_store`.
 
+### Sample results
+
+[`sample_results/`](sample_results/) holds two real runs (50 readings per
+ammeter at 20 Hz, three simulated failures each) and the report that compares
+them: open [`sample_results/html/latest.html`](sample_results/html/latest.html).
+They were produced with:
+
+```sh
+python -m examples.run_tests --config config/sample_run.yaml
+```
+
+Run it twice to reproduce the two-run comparison. Values differ on every run
+because the emulators are random.
+
 JSON archives and the rolling latest HTML report are generated under
 `results/`. That directory is intentionally ignored by Git so repeated runs do
 not add machine-specific output to the source repository.

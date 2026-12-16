@@ -38,7 +38,7 @@ manual check.
 | R10 | Minimize external libraries (L120) | Done | PyYAML is required; Plotly is optional (graphs only) and the report works without it. |
 | R11 | Cross-platform compatibility (L121) | Done | 3.9-only annotations replaced; README states that only Python 3.14 was run. |
 | R12 | Clear, readable code (L122) | Done | `run_test` is long; acceptable for a POC. |
-| R13 | Sample test results as a deliverable (L115) | Open | `results/` is git-ignored. Task T5. |
+| R13 | Sample test results as a deliverable (L115) | Done | Two real runs and their report are committed under `sample_results/`; `results/` stays git-ignored for everyday runs. |
 | R14 | README and brief design documentation (L114, L116) | Done | |
 | R15 | Clear, informative result reporting (L103) | Done | Real and simulated failures are separate and only real ones fail a device; one summary table; mean and standard-deviation band; run-comparison table. |
 
@@ -119,7 +119,7 @@ Small, low-risk tasks first; each is one commit and updates the tracker above.
 2. T3 (done): README section listing the fixes made to the supplied code (R9).
 3. T4 (done): Automated proof for `main.py`, live emulator integration, and real
    statistics (R1, R3, R5).
-4. T5: Curated sample results in the repository (R13).
+4. T5 (done): Curated sample results in the repository (R13).
 5. T6 (done): Count mode with a configured sampling frequency (R4).
 6. T7 (done): Redesigned HTML report (R15, R8, R10): real vs simulated failures,
    mean and standard-deviation band instead of a "projection", run-comparison

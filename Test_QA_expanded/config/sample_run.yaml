@@ -1,0 +1,43 @@
+# Configuration used to produce the committed sample results:
+#   python -m examples.run_tests --config config/sample_run.yaml
+# 50 readings per ammeter at 20 Hz, three simulated failures per ammeter, and
+# the latest two runs compared in the report.
+testing:
+  sampling:
+    mode: count
+    measurements_count: 50
+    total_duration_seconds: null
+    sampling_frequency_hz: 20
+  error_simulation:
+    enabled: true
+    failures_per_ammeter: 3
+
+ammeters:
+  greenlee:
+    port: 5001
+    command: "MEASURE_GREENLEE -get_measurement"
+    current_range_a: [0.01, 100.0]
+  entes:
+    port: 5002
+    command: "MEASURE_ENTES -get_data"
+    current_range_a: [5.0, 200.0]
+  circutor:
+    port: 5003
+    command: "MEASURE_CIRCUTOR -get_measurement -current"
+    current_range_a: [0.001, 0.1]
+
+analysis:
+  statistical_metrics:
+    - mean
+    - median
+    - standard_deviation
+    - minimum
+    - maximum
+  visualization:
+    enabled: true
+    plot_types:
+      - measurements_by_sample
+    history_runs_to_compare: 2
+
+result_management:
+  output_directory: sample_results
