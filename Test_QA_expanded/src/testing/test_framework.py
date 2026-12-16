@@ -91,10 +91,11 @@ def finalize_result(result: Dict[str, Any]) -> Dict[str, Any]:
 
     if len(passed_measurements) < 2:
         result["status"] = "failed"
-        result["error"] = {
-            "type": "InsufficientMeasurements",
-            "message": "At least two valid measurements are required",
-        }
+        if result["error"] is None:
+            result["error"] = {
+                "type": "InsufficientMeasurements",
+                "message": "At least two valid measurements are required",
+            }
     elif any(
         measurement["status"] == "failed"
         and not is_simulated(measurement)
@@ -163,6 +164,27 @@ class AmmeterTestFramework:
         self._log("info", f"{ammeter_type}: fault plan {plan or 'empty'} (seed {self.fault_seed})")
         return plan
 
+    def _device_unresponsive(self, result: Dict[str, Any], ammeter_type: str) -> bool:
+        """Stop a run once the device has failed N requests in a row.
+
+        Deliberately injected faults do not count: they are expected.
+        """
+        limit = self.config["testing"].get("max_consecutive_failures")
+        if not limit:
+            return False
+        streak = 0
+        for reading in reversed(result["measurements"]):
+            if reading["status"] == "passed" or is_simulated(reading):
+                break
+            streak += 1
+        if streak < limit:
+            return False
+        message = f"Stopped after {streak} consecutive failed requests"
+        self._log("error", f"{ammeter_type}: {message}")
+        result["sampling"]["stopped_early"] = True
+        result["error"] = {"type": "DeviceUnresponsive", "message": message}
+        return True
+
     def run_test(
         self,
         ammeter_type: str,
@@ -206,6 +228,7 @@ class AmmeterTestFramework:
                 "attempted_count": 0,
                 "elapsed_seconds": 0.0,
                 "actual_sampling_frequency_hz": None,
+                "stopped_early": False,
             },
             "measurements": [],
             "sample_times_seconds": [],
@@ -247,6 +270,8 @@ class AmmeterTestFramework:
                         ammeter_type,
                         plan.get(len(result["measurements"]) + 1),
                     )
+                    if self._device_unresponsive(result, ammeter_type):
+                        break
             else:
                 duration = sampling["total_duration_seconds"]
                 frequency = sampling["sampling_frequency_hz"]
@@ -268,6 +293,8 @@ class AmmeterTestFramework:
                         ammeter_type,
                         plan.get(len(result["measurements"]) + 1),
                     )
+                    if self._device_unresponsive(result, ammeter_type):
+                        break
                     next_sample += interval
                     completed_at = time.monotonic()
                     if next_sample < completed_at:

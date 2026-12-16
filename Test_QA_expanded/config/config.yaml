@@ -6,6 +6,9 @@ testing:
     sampling_frequency_hz: null
   # Seconds the client waits for a reply before the reading counts as failed.
   request_timeout_seconds: 2.0
+  # Stop sampling a device after this many failed requests in a row (injected
+  # faults do not count); null never stops early.
+  max_consecutive_failures: 5
   error_simulation:
     enabled: true
     # Switch real emulators off or make them misbehave during sampling.

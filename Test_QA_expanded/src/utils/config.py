@@ -133,6 +133,14 @@ def validate_config(config: Dict[str, Any]) -> None:
         raise ValueError("testing.error_simulation.scenarios must be a list")
     for scenario in scenarios or []:
         _validate_scenario(scenario)
+    limit = testing.get("max_consecutive_failures")
+    if limit is not None and (
+        isinstance(limit, bool) or not isinstance(limit, int) or limit < 1
+    ):
+        raise ValueError(
+            "testing.max_consecutive_failures must be a whole number of at "
+            "least 1, or null to disable it"
+        )
     if "request_timeout_seconds" in testing:
         _require_positive_number(
             testing["request_timeout_seconds"], "testing.request_timeout_seconds"

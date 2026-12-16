@@ -277,9 +277,11 @@ class MeasurementTests(unittest.TestCase):
             "outside the configured range",
             result["measurements"][0]["error"]["message"],
         )
-        self.assertEqual(result["sampling"]["attempted_count"], 50)
-        self.assertEqual(result["statistics"]["failed"]["count"], 50)
-        self.assertEqual(request_current.call_count, 50)
+        # The default configuration stops after 5 failed requests in a row.
+        self.assertEqual(result["sampling"]["attempted_count"], 5)
+        self.assertEqual(result["statistics"]["failed"]["count"], 5)
+        self.assertEqual(request_current.call_count, 5)
+        self.assertEqual(result["error"]["type"], "DeviceUnresponsive")
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_failed_sample_does_not_stop_remaining_count_samples(
@@ -411,6 +413,89 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["error_simulation"]["injected_failure_count"], 0)
         self.assertFalse(result["error_simulation"]["active"])
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_unresponsive_device_stops_the_run_early(self, request_current):
+        config = _count_mode_config()
+        config["testing"]["sampling"]["measurements_count"] = 20
+        config["testing"]["max_consecutive_failures"] = 3
+        request_current.side_effect = [0.2, 0.3, TimeoutError("timed out")] + [
+            TimeoutError("timed out")
+        ] * 20
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+        result = framework.run_test("greenlee")
+        self.assertEqual(request_current.call_count, 5)
+        self.assertEqual(result["sampling"]["attempted_count"], 5)
+        self.assertTrue(result["sampling"]["stopped_early"])
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error"]["type"], "DeviceUnresponsive")
+        self.assertIn("3 consecutive", result["error"]["message"])
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_a_success_resets_the_failure_streak_and_limit_can_be_off(
+        self, request_current
+    ):
+        config = _count_mode_config()
+        config["testing"]["sampling"]["measurements_count"] = 6
+        config["testing"]["max_consecutive_failures"] = 2
+        request_current.side_effect = [0.2, TimeoutError("x"), 0.3, TimeoutError("x"), 0.4, 0.5]
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+        result = framework.run_test("greenlee")
+        self.assertEqual(result["sampling"]["attempted_count"], 6)
+        self.assertFalse(result["sampling"]["stopped_early"])
+
+        config["testing"]["max_consecutive_failures"] = None
+        validate_config(config)
+        request_current.side_effect = [TimeoutError("x")] * 6
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(_write_config(directory, config))
+        self.assertEqual(framework.run_test("greenlee")["sampling"]["attempted_count"], 6)
+        for invalid in (0, -1, 2.5, True, "3"):
+            with self.subTest(invalid=invalid):
+                config["testing"]["max_consecutive_failures"] = invalid
+                with self.assertRaisesRegex(ValueError, "max_consecutive_failures"):
+                    validate_config(config)
+
+    @patch("src.testing.test_framework.request_current_from_ammeter")
+    def test_injected_faults_do_not_trip_the_failure_limit(self, request_current):
+        config = _count_mode_config()
+        config["testing"]["sampling"]["measurements_count"] = 8
+        config["testing"]["max_consecutive_failures"] = 2
+        config["testing"]["error_simulation"] = {
+            "enabled": True,
+            "failures_per_ammeter": 0,
+            "scenarios": [
+                {"ammeter": "greenlee", "from_cycle": 2, "to_cycle": 5, "fault": "timeout"}
+            ],
+        }
+
+        class Controller:
+            pending = False
+
+            def apply(self, ammeter, kind):
+                self.pending = True
+
+            def clear(self, ammeter):
+                self.pending = False
+
+        controller = Controller()
+
+        def respond(port, command, timeout=None):
+            if controller.pending:
+                raise TimeoutError("timed out")
+            return 0.25
+
+        request_current.side_effect = respond
+        with tempfile.TemporaryDirectory() as directory:
+            framework = AmmeterTestFramework(
+                _write_config(directory, config), fault_controller=controller
+            )
+        result = framework.run_test("greenlee")
+        self.assertEqual(result["sampling"]["attempted_count"], 8)
+        self.assertFalse(result["sampling"]["stopped_early"])
+        self.assertEqual(result["status"], "passed")
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_duration_mode_collects_readings(self, request_current):
