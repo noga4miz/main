@@ -113,24 +113,20 @@ accuracy assessment or a reliable forecast.
 
 ## Remaining work, in order
 
-Small, low-risk tasks first; each is one commit and updates the tracker above.
+Completed tasks T1-T7, T9-T11 are listed in git history (see the tracker above
+for the requirements they closed). Each open task is one commit and ends with
+the test suite passing.
 
-1. T2 (done): Python version statement and 3.8-safe annotations (R11).
-2. T3 (done): README section listing the fixes made to the supplied code (R9).
-3. T4 (done): Automated proof for `main.py`, live emulator integration, and real
-   statistics (R1, R3, R5).
-4. T5 (done): Curated sample results in the repository (R13).
-5. T6 (done): Count mode with a configured sampling frequency (R4).
-6. T7 (done): Redesigned HTML report (R15, R8, R10): real vs simulated failures,
-   mean and standard-deviation band instead of a "projection", run-comparison
-   table.
-7. T9 (done): The report includes the automated test results, grouped by
-   requirement, and `run_tests` runs the suite first (R15).
-8. T10 (done): `report_tool` rebuilds the report from saved JSON and edits a
-   copy of a run (faults, outliers) to preview every failure type.
-9. T11 (done): `TestLogger` completed and wired into the runner and framework:
-   one log file per run, failures with reasons, name recorded in the JSON.
-10. T8: Capacity/load experiment (see below).
+| Task | What | Status |
+| --- | --- | --- |
+| T12 | Emulator control: stop and restart a server, and server-side fault modes (no reply, slow reply, bad reply, out-of-range value). Tests run against live emulators. | Open |
+| T13 | Fault-injection engine: a seeded random plan (`failures_per_ammeter`) or explicit `scenarios` in the configuration, applied by turning real emulators off or into fault modes during sampling. **Replaces** the old post-hoc marking of valid readings as failed (one mechanism only). | Open |
+| T14 | Circuit breaker (`max_consecutive_failures`) and `request_timeout_seconds`, so an unresponsive device cannot stall a run. | Open |
+| T15 | Align the report, the JSON edit tool and tests with injected faults (the tool can label an edit as injected or as a real failure). | Open |
+| T16 | README section "Assumptions and requirement ambiguities". | Open |
+| T17 | Consistency metric (coefficient of variation) per device and run: the "performance consistency" bonus. | Open |
+| T18 | Audit for unused or duplicated code and configuration, make documentation and report text match the final behavior, regenerate the sample results. | Open |
+| T8 | Capacity/load experiment (see below). | Blocked: needs the load and failure definitions |
 
 ## Capacity/load experiment (required by the project owner)
 
