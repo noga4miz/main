@@ -14,7 +14,6 @@ except ImportError:  # pragma: no cover - exercised by patching `go`
 
 from ..utils.config import PROJECT_ROOT
 from ..utils.logger import logs_directory
-from .faults import is_simulated
 from .result_store import list_runs
 from .test_framework import outcome_statistics
 
@@ -41,7 +40,6 @@ TREND_WINDOW = 5
 COLORS = {
     "passed": "#22c55e",
     "failed": "#ef4444",
-    "simulated": "#f59e0b",
 }
 EARLIER_RUN_COLORS = ("#60a5fa", "#c084fc", "#2dd4bf", "#f472b6")
 
@@ -87,31 +85,6 @@ def _sampling_description(run_result: Dict[str, Any]) -> str:
             f"{sampling.get('sampling_frequency_hz', 'N/A')} Hz"
         )
     return "Sampling configuration unavailable"
-
-
-def _error_simulation_description(run_result: Dict[str, Any]) -> str:
-    simulation = (
-        run_result.get("configuration", {})
-        .get("testing", {})
-        .get("error_simulation", {})
-    )
-    if not simulation.get("enabled", False):
-        return "Disabled"
-    description = (
-        f"Enabled: {_outcome_counts(run_result)['simulated']} simulated faults "
-        "injected into the emulators in this run"
-    )
-    failure_count = simulation.get("failures_per_ammeter")
-    if isinstance(failure_count, int) and not isinstance(failure_count, bool):
-        description += f" (random target {failure_count} per ammeter"
-        seeds = {
-            result.get("error_simulation", {}).get("seed")
-            for result in run_result.get("ammeters", {}).values()
-        } - {None}
-        if len(seeds) == 1:
-            description += f", seed {seeds.pop()}"
-        description += ")"
-    return description
 
 
 def _report_metrics(run_result: Dict[str, Any]) -> List[str]:
@@ -196,18 +169,15 @@ def _measurement_records(result: Dict[str, Any]) -> List[Dict[str, Any]]:
             raise ValueError("Ammeter measurement value must be finite or null")
         if status == "passed" and value is None:
             raise ValueError("A passed measurement must include a numeric value")
-        simulated = status == "failed" and is_simulated(measurement)
         records.append(
             {
                 "cycle": cycle,
                 "value": value,
                 "status": status,
-                "kind": "simulated"
-                if simulated
-                else ("passed" if status == "passed" else "failed"),
+                "kind": "passed" if status == "passed" else "failed",
                 "error": error,
                 "seconds": seconds,
-                "fault": measurement.get("injected_fault")
+                "fault": measurement.get("scenario_fault")
                 if isinstance(measurement, dict)
                 else None,
             }
@@ -232,7 +202,6 @@ def _summary(records: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         "attempts": len(records),
         "passed": len(values),
         "failed": sum(record["kind"] == "failed" for record in records),
-        "simulated": sum(record["kind"] == "simulated" for record in records),
         **{
             key: value
             for key, value in outcome_statistics(values, len(values)).items()
@@ -363,11 +332,10 @@ def _measurement_chart(
 
     labels = {
         "passed": "Passed",
-        "failed": "Failed (real)",
-        "simulated": "Failed (simulated)",
+        "failed": "Failed",
     }
-    symbols = {"passed": "circle", "failed": "x", "simulated": "diamond-x"}
-    for kind in ("passed", "failed", "simulated"):
+    symbols = {"passed": "circle", "failed": "x"}
+    for kind in ("passed", "failed"):
         points = [
             record
             for record in records
@@ -461,13 +429,13 @@ def _run_comparison_table(
         rows.append(
             f"<tr><th scope=\"row\">{escape(_run_label(run))}{marker}</th>"
             f"<td>{summary['attempts']}</td><td>{summary['passed']}</td>"
-            f"<td>{summary['failed']}</td><td>{summary['simulated']}</td>"
+            f"<td>{summary['failed']}</td>"
             f"{_statistics_cells(summary, metrics)}</tr>"
         )
     return (
         "<h3>Run comparison (A)</h3>"
         '<div class="table-wrap"><table><thead><tr><th>Run</th>'
-        "<th>Attempts</th><th>Passed</th><th>Failed</th><th>Simulated</th>"
+        "<th>Attempts</th><th>Passed</th><th>Failed</th>"
         + _metric_headers(metrics)
         + "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
     )
@@ -477,7 +445,6 @@ def _failure_details(records: Sequence[Dict[str, Any]]) -> str:
     failures = [record for record in records if record["status"] == "failed"]
     if not failures:
         return ""
-    labels = {"failed": "Real failure", "simulated": "Simulated"}
     rows = []
     for record in failures:
         error = record.get("error")
@@ -488,8 +455,7 @@ def _failure_details(records: Sequence[Dict[str, Any]]) -> str:
         )
         rows.append(
             f"<tr><td>{record['cycle']}</td>"
-            f"<td>{escape(labels[record['kind']])}"
-            f"{escape(': ' + record['fault']) if record['fault'] else ''}</td>"
+            f"<td>Failed{escape(': ' + record['fault']) if record['fault'] else ''}</td>"
             f"<td>{escape(_format_number(record['value']))}</td>"
             f"<td>{escape(reason)}</td></tr>"
         )
@@ -503,24 +469,51 @@ def _failure_details(records: Sequence[Dict[str, Any]]) -> str:
 
 
 def _outcome_counts(run_result: Dict[str, Any]) -> Dict[str, int]:
-    counts = {"passed": 0, "failed": 0, "simulated": 0}
+    counts = {"passed": 0, "failed": 0}
     for result in run_result.get("ammeters", {}).values():
         for record in _measurement_records(result):
             counts[record["kind"]] += 1
     return counts
 
 
-def _derived_note(run_result: Dict[str, Any]) -> str:
-    derived = run_result.get("derived_from")
-    if not isinstance(derived, dict):
+def _is_scenario(run_result: Dict[str, Any]) -> bool:
+    return isinstance(run_result.get("scenario"), dict)
+
+
+def _scenario_note(run_result: Dict[str, Any]) -> str:
+    scenario = run_result.get("scenario")
+    if not isinstance(scenario, dict):
         return ""
-    changes = "; ".join(str(item) for item in derived.get("modifications", []))
+    met = scenario.get("expectations_met")
     return (
-        '<p class="simulation-note"><strong>Edited copy.</strong> This run was '
-        "made from the archived run "
-        f'<code translate=\"no\">{escape(str(derived.get("run_id", "?")))}</code> '
-        f"by editing its data ({escape(changes)}). The values are not measured.</p>"
+        '<p class="simulation-note"><strong>Simulated run, not real '
+        "measurements.</strong> The results come from the scenario "
+        f'<code translate="no">{escape(str(scenario.get("name", "")))}</code> '
+        f"(seed {escape(str(scenario.get('seed', 0)))}); no device was used. "
+        "The Expected column shows what the scenario asked for. "
+        + (
+            "<strong>All expectations were met.</strong>"
+            if met
+            else "<strong>Some expectations were not met.</strong>"
+        )
+        + "</p>"
     )
+
+
+def _expected_cell(result: Dict[str, Any]) -> str:
+    expectation = result.get("expectation")
+    if not isinstance(expectation, dict) or not expectation.get("checks"):
+        return "<td>-</td>"
+    lines = []
+    for check in expectation["checks"]:
+        css = "pass-number" if check["ok"] else "fail-number"
+        detail = (
+            f"{check['name']} {check['expected']}"
+            if check["ok"]
+            else f"{check['name']}: expected {check['expected']}, got {check['actual']}"
+        )
+        lines.append(f'<div class="{css}">{escape(detail)}</div>')
+    return "<td>" + "".join(lines) + "</td>"
 
 
 def _log_note(run_result: Dict[str, Any]) -> str:
@@ -581,6 +574,14 @@ def _tests_card(run_result: Dict[str, Any]) -> str:
 
 def _test_suite_section(run_result: Dict[str, Any]) -> str:
     suite = run_result.get("test_suite")
+    if _is_scenario(run_result):
+        return (
+            "<section><h2>Automated tests</h2>"
+            '<p class="muted">The unit tests check the code, not scripted data, '
+            "so they are not part of a scenario run. Their results are in the "
+            "report of the real run (<code translate=\"no\">latest.html</code>)."
+            "</p></section>"
+        )
     if not isinstance(suite, dict):
         return (
             "<section><h2>Automated tests</h2>"
@@ -648,6 +649,7 @@ def render_run_report(
     )
     selected_runs = other_runs[-(MAX_COMPARISON_RUNS - 1) :] + [run_result]
 
+    scenario = _is_scenario(run_result)
     metrics = _report_metrics(run_result)
     charts = _charts_enabled(run_result)
     ammeters = run_result.get("ammeters", {})
@@ -662,8 +664,9 @@ def render_run_report(
             summary_rows.append(
                 f"<tr><th scope=\"row\">{escape(ammeter_type.title())}</th>"
                 "<td>Not run</td>"
-                + "<td>0</td>" * 4
+                + "<td>0</td>" * 3
                 + "<td>N/A</td>" * len(metrics)
+                + ("<td>-</td>" if scenario else "")
                 + "</tr>"
             )
             continue
@@ -679,8 +682,9 @@ def render_run_report(
             f"<tr><th scope=\"row\">{escape(ammeter_type.title())}</th>"
             f"<td><span class=\"status {status.lower()}\">{status}</span></td>"
             f"<td>{summary['attempts']}</td><td>{summary['passed']}</td>"
-            f"<td>{summary['failed']}</td><td>{summary['simulated']}</td>"
-            f"{_statistics_cells(summary, metrics)}</tr>"
+            f"<td>{summary['failed']}</td>"
+            f"{_statistics_cells(summary, metrics)}"
+            f"{_expected_cell(result) if scenario else ''}</tr>"
         )
 
         error = result.get("error")
@@ -720,8 +724,8 @@ def render_run_report(
     summary_table = (
         '<div class="table-wrap"><table><thead><tr><th>Device</th>'
         "<th>Status</th><th>Attempts</th><th>Passed</th><th>Failed</th>"
-        "<th>Simulated</th>"
         + _metric_headers(metrics, "A")
+        + ("<th>Expected</th>" if scenario else "")
         + "</tr></thead><tbody>" + "".join(summary_rows) + "</tbody></table></div>"
     )
     cv_help = (
@@ -733,12 +737,12 @@ def render_run_report(
         else ""
     )
     overall = escape(str(run_result.get("status", "unknown")).lower())
-    tests_card = _tests_card(run_result)
-    tests_group = (
-        "<div><h3>Automated tests</h3>"
-        f'<div class="headline-counts">{tests_card}</div></div>'
-        if tests_card
-        else ""
+    title = "Scenario run (simulated)" if scenario else "Latest run"
+    status_help = (
+        "Passed means every device behaved as the scenario expected."
+        if scenario
+        else "A device fails when any reading fails: invalid reply, "
+        "out-of-range value or connection error."
     )
     graph_help = (
         f"""
@@ -747,11 +751,8 @@ def render_run_report(
             <ul>
               <li><span class="legend-pass">Green circles</span> passed the
                 range check; <span class="legend-fail">red crosses</span>
-                failed for a real reason; <span class="legend-sim">amber
-                diamonds</span> failed because error simulation injected a
-                fault on purpose (device switched off, no reply, bad reply,
-                out-of-range value). The failure itself is real: the client
-                and error handling ran on it.</li>
+                failed (no reply, bad reply, out-of-range value, connection
+                error).</li>
               <li>The dashed line is the mean of passed readings and the
                 shaded band is one standard deviation around it: a narrow band
                 means consistent readings.</li>
@@ -771,53 +772,32 @@ def render_run_report(
     )
     return _page(
         f"Ammeter run {run_id}",
+        "scenario" if scenario else "",
         f"""
         <header>
           {_translation_widget(run_result)}
           <p class="eyebrow">Ammeter measurement report</p>
-          <h1>Latest run</h1>
+          <h1>{title}</h1>
           <p><span class="status {overall}">{overall.title()}</span>
-            <span class="muted">A device fails only on real problems:
-            invalid replies, out-of-range values, connection errors.
-            Simulated faults (caused on purpose by the automation) never fail a device.</span></p>
-          <div class="count-groups">
-            <div>
-              <h3>Real device results</h3>
-              <div class="headline-counts">
-                <article><span>Readings passed</span>
-                  <strong class="pass-number">{counts['passed']}</strong></article>
-                <article><span>Real failures</span>
-                  <strong class="fail-number">{counts['failed']}</strong></article>
-                <article><span>Devices passed</span>
-                  <strong class="pass-number">{device_counts['passed']}</strong></article>
-                <article><span>Devices failed</span>
-                  <strong class="fail-number">{device_counts['failed']}</strong></article>
-              </div>
-            </div>
-            <div>
-              <h3>Simulated by the automation</h3>
-              <div class="headline-counts">
-                <article><span>Simulated faults</span>
-                  <strong class="sim-number">{counts['simulated']}</strong></article>
-              </div>
-            </div>
-            {tests_group}
+            <span class="muted">{status_help}</span></p>
+          <div class="headline-counts">
+            <article><span>Readings passed</span>
+              <strong class="pass-number">{counts['passed']}</strong></article>
+            <article><span>Failures</span>
+              <strong class="fail-number">{counts['failed']}</strong></article>
+            <article><span>Devices passed</span>
+              <strong class="pass-number">{device_counts['passed']}</strong></article>
+            <article><span>Devices failed</span>
+              <strong class="fail-number">{device_counts['failed']}</strong></article>
+            {_tests_card(run_result)}
           </div>
-          <p class="muted"><strong>Real</strong> readings are what the device
-            did on its own. <strong>Simulated</strong> faults are cycles where
-            the automation deliberately broke the emulator (switched it off,
-            no reply, bad reply, out-of-range value) to test error handling.
-            They are not device defects and are never counted against a
-            device.</p>
           <p><strong>Run ID:</strong> <code translate="no">{escape(run_id)}</code>
             &middot; <strong>Started (UTC):</strong>
             {escape(_format_time(run_result.get('started_at')))}
             {_log_note(run_result)}</p>
-          {_derived_note(run_result)}
+          {_scenario_note(run_result)}
           <p><strong>Sampling plan:</strong>
             {escape(_sampling_description(run_result))}
-            &middot; <strong>Error simulation:</strong>
-            {escape(_error_simulation_description(run_result))}
             &middot; <strong>Runs in graphs:</strong> {len(selected_runs)}</p>
           {overall_error}
         </header>
@@ -861,7 +841,7 @@ def _translation_widget(run_result: Dict[str, Any]) -> str:
     return TRANSLATION_WIDGET if analysis.get("translation_widget") is True else ""
 
 
-def _page(title: str, body: str) -> str:
+def _page(title: str, theme: str, body: str) -> str:
     plotly_library = get_plotlyjs() if go is not None else ""
     return f"""<!doctype html>
 <html lang="en">
@@ -881,16 +861,15 @@ def _page(title: str, body: str) -> str:
     h1 {{ font-size: clamp(2rem, 5vw, 3rem); margin: 8px 0 18px; }}
     h2 {{ font-size: 1.4rem; }}
     .eyebrow {{ color: #a1a1aa; font-size: .82rem; letter-spacing: .12em; text-transform: uppercase; }}
-    .count-groups {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 24px; }}
-    .count-groups h3 {{ margin: 12px 0 0; font-size: .95rem; color: #a1a1aa; }}
+    body.scenario {{ background: #1b1233; }}
+    body.scenario header {{ background: #2a1a4d; border-bottom: 3px solid #a78bfa; }}
+    body.scenario section {{ background: #231846; border-color: #4c3a82; }}
     pre.log {{ color: #d4d4d8; max-height: 480px; overflow: auto; }}
     .headline-counts {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }}
     .headline-counts article {{ display: grid; gap: 4px; padding: 14px 16px; border: 1px solid #30343a; border-radius: 12px; background: #171a1e; }}
     .headline-counts span {{ color: #a1a1aa; font-size: .86rem; }}
     .headline-counts strong {{ font-size: 1.8rem; }}
     .pass-number {{ color: #4ade80; }}
-    .sim-number {{ color: #fbbf24; }}
-    .legend-sim {{ color: #fbbf24; font-weight: 700; }}
     pre {{ white-space: pre-wrap; color: #fecaca; font-size: .8rem; }}
     .status.skipped {{ color: #d4d4d8; background: #27272a; border-color: #52525b; }}
     .muted {{ color: #a1a1aa; font-size: .92rem; }}
@@ -933,7 +912,7 @@ def _page(title: str, body: str) -> str:
   </style>
   {('<script type="text/javascript">' + plotly_library + '</script>') if plotly_library else ''}
 </head>
-<body>
+<body class="{theme}">
 {body}
 </body>
 </html>
@@ -946,8 +925,11 @@ def generate_report(
 ) -> Path:
     run_id = _run_id(run_result)
     comparison_limit = _comparison_limit(run_result)
+    scripted = _is_scenario(run_result)
     previous_runs = [
-        run for run in list_runs(output_directory) if _run_id(run) != run_id
+        run
+        for run in list_runs(output_directory)
+        if _run_id(run) != run_id and not scripted and not _is_scenario(run)
     ]
     previous_runs.sort(key=lambda run: str(run.get("started_at", "")))
     selected_previous = (
@@ -957,7 +939,7 @@ def generate_report(
 
     html_directory = _html_directory(output_directory)
     html_directory.mkdir(parents=True, exist_ok=True)
-    report_path = html_directory / "latest.html"
+    report_path = html_directory / ("latest_auto.html" if scripted else "latest.html")
     report_path.write_text(
         render_run_report(
             run_result,

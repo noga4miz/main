@@ -60,6 +60,22 @@ report. It exits with a non-zero status if a unit test, startup or a device
 fails. Use `--config <file>` for another configuration and `--no-suite` to skip
 the unit tests.
 
+### Scenario runs (simulated results)
+
+```sh
+python -m examples.run_tests --scenario config/sample_scenario.json
+```
+
+A scenario run starts **no emulators**. The results come from a JSON file that
+lists, per ammeter, which faults happen in which cycles and what result is
+expected. The framework, the error handling and the report run unchanged; only
+the network request is replaced by a player that returns a reading or fails the
+way the real client does. The supplied emulator code is not touched. The unit
+tests are not run (they check the code, not data). The run passes when every
+device behaved as the scenario expects, and the report is written to
+`results/html/latest_auto.html` with a different background, a "simulated run"
+banner and an **Expected** column. See the next section for the file format.
+
 To request and print one reading from each emulator without running the
 statistical test workflow:
 
@@ -93,14 +109,36 @@ failures (`testing.max_consecutive_failures`, default 5; `null` disables it): a
 device that fails that many requests in a row is abandoned with a
 `DeviceUnresponsive` error instead of stalling the run for minutes.
 
-### Error simulation (injected faults)
+### Scenario files
 
-The emulators can be controlled during a run, so failures are produced the way
-they happen in practice: the framework switches a real emulator off or makes
-it misbehave, makes its normal request, and restores the device. The real
-client and error handling therefore run on every fault. Fault kinds:
+```json
+{
+  "name": "all failure kinds",
+  "seed": 7,
+  "ammeters": {
+    "greenlee": {
+      "faults": [{"kind": "timeout", "times": 2},
+                 {"kind": "empty_response", "at_cycle": 8},
+                 {"kind": "out_of_range", "cycles": [20, 21]}],
+      "expect": {"status": "failed", "attempts": 50, "failed": 5}
+    },
+    "entes": {
+      "faults": [{"kind": "connection_error", "from_cycle": 10, "to_cycle": 15}],
+      "expect": {"status": "failed", "stopped_early": true}
+    },
+    "circutor": {"faults": [], "expect": {"status": "passed"}}
+  }
+}
+```
 
-| Kind | What the emulator does | Error the client reports |
+A fault names its cycles with exactly one of `times` (that many random cycles,
+repeatable through `seed`), `cycles`, `at_cycle`, or `from_cycle` with
+`to_cycle`. `expect` may contain `status`, `attempts`, `passed`, `failed` and
+`stopped_early`. Readings without a fault are random values inside the
+configured range, repeatable through the seed. Fault kinds and the error the
+client reports for each:
+
+| Kind | What the device does | Error recorded |
 | --- | --- | --- |
 | `connection_error` | is switched off | `ConnectionRefusedError` |
 | `timeout` | does not answer in time | `TimeoutError` |
@@ -108,29 +146,10 @@ client and error handling therefore run on every fault. Fault kinds:
 | `invalid_response` | answers with text, not a number | `ValueError` (invalid measurement) |
 | `out_of_range` | answers with a value above the range | `ValueError` (outside the range) |
 
-```yaml
-testing:
-  request_timeout_seconds: 2.0
-  max_consecutive_failures: 5
-  error_simulation:
-    enabled: true
-    failures_per_ammeter: 3     # random cycles, random kinds
-    seed: null                  # or a number to repeat a plan
-    fault_kinds: [timeout, connection_error]   # optional; default: all five
-    scenarios:                  # optional fixed faults
-      - {ammeter: entes, from_cycle: 10, to_cycle: 14, fault: connection_error}
-      - {ammeter: greenlee, at_cycle: 5, fault: timeout}
-```
-
-`failures_per_ammeter` random faults are planned per device, always leaving at
-least two cycles without one; explicit `scenarios` are added to them. The seed
-that was used is stored in each result, so a plan can be repeated. Injected
-readings carry `injected_fault` in the JSON and are reported as **injected**:
-they are counted and shown, but they do not fail a device or the run, and they
-do not count toward the consecutive-failure limit. Real failures (a device that
-really misbehaves) are reported separately and do fail the run. Without
-emulator control, for example when the framework is used on its own, no faults
-are injected. Set `enabled: false` to turn the simulation off.
+A normal run (`python -m examples.run_tests`) has no simulation: every failure
+in it is a real failure and fails the device. Scenario runs are saved in the
+same `results/json` folder, marked with a `scenario` field, and are never mixed
+into the comparison of real runs.
 
 `measurements_count` counts all attempts, including failed ones.
 
@@ -160,7 +179,7 @@ results/
 Every run also writes a log file, `results/logs/<timestamp>_<run-id>.log`
 (the name is stored in the run's JSON as `log_file` and shown in the report).
 It records the start of the run, each device's sampling plan, every failed
-reading with its error type and reason, each injected fault, the unit-test
+reading with its error type and reason, each scripted fault, the unit-test
 summary, each device's outcome, and the final run status. The file includes
 `DEBUG` lines with every passed value; the console shows nothing extra. The
 logger is `TestLogger` in `src/utils/logger.py`.
@@ -170,49 +189,44 @@ run data remains in the JSON archive; the HTML report itself is not duplicated
 for every run.
 
 Each JSON measurement records its cycle, value, pass/fail outcome, sample
-time, any error and, for a deliberate fault, `injected_fault`. The `statistics`
-object has separate `passed` and `failed` groups, each with a count and
-descriptive statistics for available numeric values. A request error without a
-numeric reading contributes to the failed count but not to numeric statistics.
-Each device also records `sampling.stopped_early` and an `error_simulation`
-summary (seed, injected faults). Older archives (schema 1 to 3) remain
-readable; those from before per-sample outcomes are treated as having passed
-numeric readings, and the older "simulated failure" marker is still
-recognized as injected.
+time, any error and, in a scenario run, the scripted `scenario_fault`. The
+`statistics` object has separate `passed` and `failed` groups, each with a
+count and descriptive statistics for available numeric values. A request error
+without a numeric reading contributes to the failed count but not to numeric
+statistics. Each device also records `sampling.stopped_early`, and in a
+scenario run an `expectation` with each check.
 
 The run report shows:
 
-- Headline counts: readings passed, **real** failures, **injected** faults,
-  devices passed/failed and unit tests passed. A device fails only on real
-  problems (invalid reply, out-of-range value, connection error); injected
-  faults are shown but never fail a device or the run.
+- Headline counts: readings passed, failures, devices passed/failed and unit
+  tests passed. A device fails when any reading fails (invalid reply,
+  out-of-range value, connection error).
 - One table with a row per ammeter: status, attempts, passed, failed,
-  injected, and the statistics listed in `analysis.statistical_metrics`
+  and the statistics listed in `analysis.statistical_metrics`
   (mean, median, standard deviation, minimum, maximum and optionally the
   coefficient of variation, a consistency measure that is comparable between
   ammeters of different scale) in amperes, from passed readings only.
 - Exactly three interactive graphs, one per ammeter (set
   `analysis.visualization.enabled: false` for tables only). Passed readings
-  are green circles, real failures red crosses and injected faults amber
-  diamonds. A dashed line marks the mean of passed readings, a shaded band one
+  are green circles and failures red crosses. A dashed line marks the mean of passed readings, a shaded band one
   standard deviation around it (a narrow band means consistent readings), and
   a blue line the moving average of the last five passed readings. Hover shows
   cycle, time since the start, current in A, outcome and reason. There is no
   forecast line: the data are random, so a projection would mislead.
-- A failure-details list per ammeter (real or injected, with the fault kind)
+- A failure-details list per ammeter (with the scripted fault kind, in a
+  scenario run)
   and, when several runs are selected, a run-comparison table with the same
   columns for each run.
 - An **Automated tests** section: every unit test with its result, grouped by
   the requirement it proves (including the `main.py`, live-emulator and
-  fault-injection tests), plus a headline count. It appears when the run was
+  scenario tests), plus a headline count. It appears when the run was
   started with `python -m examples.run_tests`, which runs the suite first
   (`--no-suite` skips it). A failing test fails the run.
 - Errors and the latest run's sampling plan.
 - A **Run log** section with the key lines of the run's log file (everything
   except the per-reading DEBUG lines). Log times are UTC, like the report.
-- Counts are split into **Real device results** and **Simulated by the
-  automation**: simulated faults are caused on purpose, are shown separately
-  and never fail a device.
+- In a scenario run: a purple background, a "simulated run" banner and an
+  **Expected** column that shows, per device, which expectations were met.
 
 The report is in English. Browsers can translate it ("Translate page"): it
 declares `lang="en"` and marks code, logs and charts `translate="no"`. Setting
@@ -242,16 +256,18 @@ The JSON archive can also be accessed from Python using `save_run`, `load_run`,
 ### Sample results
 
 [`sample_results/`](sample_results/) holds two real runs (50 readings per
-ammeter at 20 Hz, three injected faults per ammeter, each with the unit tests
-and a log file) and the report that compares them: open
-[`sample_results/html/latest.html`](sample_results/html/latest.html).
+ammeter at 20 Hz, each with the unit tests and a log file) and the report that
+compares them: open [`sample_results/html/latest.html`](sample_results/html/latest.html).
+A third, scripted run (`config/sample_scenario.json`) has its own report,
+[`sample_results/html/latest_auto.html`](sample_results/html/latest_auto.html).
 They were produced with:
 
 ```sh
 python -m examples.run_tests --config config/sample_run.yaml
+python -m examples.run_tests --config config/sample_run.yaml --scenario config/sample_scenario.json
 ```
 
-Run it twice to reproduce the two-run comparison. Values differ on every run
+Run the first command twice to reproduce the two-run comparison. Values differ on every run
 because the emulators are random.
 
 JSON archives, logs and the rolling latest HTML report are generated under
@@ -281,15 +297,16 @@ keeps the mapping complete: a new test without an entry fails.
 | Statistics | Known-value mean, median, sample standard deviation, minimum, maximum and coefficient of variation, on the helper and on a full run | Every statistic matches its expected value |
 | Saving, retrieving and comparing results | JSON round trip, unique IDs, duplicate protection, filename/ID validation, `load_runs`, comparison table and overlay | Archived run loads back unchanged and is discoverable |
 | Error handling | Out-of-range, connection failure, wrong command, unreachable port, consecutive-failure limit, invalid configuration | Failures are explicit; sampling continues where possible; an unresponsive device stops early |
-| Emulator control and fault injection | Emulator stop/start and each server fault; each of the five fault kinds injected into live emulators; seeded plans; scenario validation | Each fault produces its real client error, the device recovers, injected faults do not fail the device |
+| Scenario runs | Fault placement (explicit and seeded random), file validation, every fault kind through the framework, expectations, no emulators started, separate report, kept out of real-run comparison | Each fault is recorded as the real client reports it; a run passes only if expectations are met |
+| Server misbehaviour | A test-only emulator subclass that closes the connection, sends text, sends an out-of-range number or stays silent | The real client reports each as its own error and the device keeps answering afterwards |
 | Logging | Log file content per level, per-run isolation, runner log name | Failures and run status are in the log |
-| Report | Real vs injected failures, configured columns and graphs, no-Plotly fallback, test results section, edited copies | The report states what happened and which parts are deliberate |
+| Report | Failures with reasons, configured columns and graphs, no-Plotly fallback, test results section, scenario report | The report states what happened |
 
 Most tests mock device communication so they are repeatable. A
-`LiveEmulatorTests` group and a `FaultInjectionLiveTests` group use the real
-emulators end to end.
+`LiveEmulatorTests` group and a `ServerFaultTests` group use real servers end
+to end.
 
-## Rebuild or edit a report from saved JSON
+## Rebuild a report from saved JSON
 
 `examples/report_tool.py` works on the archive in `results/` (or any folder
 given with `--results-dir`). It needs no emulators.
@@ -297,32 +314,16 @@ given with `--results-dir`). It needs no emulators.
 ```sh
 python -m examples.report_tool list
 python -m examples.report_tool render --run latest
-python -m examples.report_tool mutate --from latest \
-    --fault greenlee:5:timeout --fault entes:10:out_of_range:injected \
-    --fault circutor:3:empty_response --value circutor:7:0.05
 ```
 
-- `render` rebuilds `results/html/latest.html` from a saved run (`--run` takes
-  `latest`, a full run ID or a unique prefix).
-- `mutate` saves an **edited copy** of a run under a new run ID and renders the
-  report from it. The original JSON is never changed. The report labels the
-  copy as edited and lists every change; the values are not measured.
-- `--fault AMMETER:CYCLE:KIND` turns one reading into a **real** failure, as if
-  the device had failed. Kinds are the five fault kinds above. Add `:injected`
-  (`--fault entes:10:timeout:injected`) to label it as a deliberate fault
-  instead, which is shown as injected and does not fail the device. Messages
-  match what the client reports for the real problem.
-- `--value AMMETER:CYCLE:AMPS` replaces a reading, for example to create an
-  outlier; a value outside the configured range becomes a failure.
-- Counts, statistics, device status and run status are recomputed with the
-  same function the framework uses (`finalize_result`), so an edited run is
-  judged by the real pass/fail rules.
+`render` rebuilds the report from a saved run (`--run` takes `latest`, a full
+run ID or a unique prefix); a scenario run is written to `latest_auto.html`.
 
 ## Fixes to the supplied code
 
 The assignment asks for errors in the supplied emulation code to be fixed and
 explained. These were found by comparing the supplied baseline with its own
-README and by running it:
+README and by running it. The emulator classes are otherwise unchanged:
 
 | Problem in the supplied code | Fix |
 | --- | --- |
@@ -330,10 +331,8 @@ README and by running it:
 | The commented-out requests in `main.py` sent `MEASURE_GREENLEE`, `MEASURE_ENTES` and `MEASURE_CIRCUTOR`. The emulators only answer their full commands (`-get_measurement`, `-get_data`, `-get_measurement -current`), so these requests could never work. The README also listed a CIRCUTOR command without `-current`. | The exact commands come from the emulator classes and are in `config.yaml`. `start_emulators` refuses to start if a configured command differs from the emulator's. |
 | `main.py` waited a fixed 5 seconds for the servers to start. | Each server signals readiness through an event (`ready_event`), so the runner waits only as long as needed and fails clearly on timeout. |
 | Restarting right after a run could fail with "address already in use". | The emulator sets `SO_REUSEADDR` on its socket. |
-| An unsupported command made the server close the connection without a reply, so the client could not tell a wrong command from a dead device. | The emulator replies `ERROR: unsupported command`; empty requests are ignored. |
 | The client printed the response and returned nothing, had no timeout, and accepted any text. | `request_current_from_ammeter` has a configurable timeout (default 5 seconds) and returns a finite float. Empty, non-numeric and non-finite responses raise explicit errors. |
 | `AmmeterTestFramework.run_test` was an empty stub and `config.yaml` had empty values. | Both were implemented (see the sections above). |
-| The emulator server ran forever and could not be stopped, restarted or made to fail on purpose. | `start`/`stop`, `set_fault`/`clear_fault` and `is_running` were added; normal behavior is unchanged. This is what lets tests switch a device off and see the real client errors. |
 | `requirements.txt` listed numpy, scipy, matplotlib, seaborn and pandas, none of which are needed. | Reduced to PyYAML and Plotly. |
 
 ## Assumptions and requirement ambiguities
@@ -347,7 +346,7 @@ in the code.
 | What is a valid reading? The emulators are random, so no exact value can be expected. | A finite number inside a per-device range derived from the emulator's own formula: Greenlee 0.01-100 A (1-10 V / 0.1-100 ohm), ENTES 5-200 A (0.01-0.1 T x 500-2000), CIRCUTOR 0.001-0.1 A (ten 0.1-1.0 V samples x 1-10 ms). This is our reading of the task, not a stated requirement. | `ammeters.<name>.current_range_a` |
 | Are count, duration and frequency alternatives or combinable? | Count (optionally paced by a frequency) or duration with a frequency. Not count together with duration, which would conflict. | `testing.sampling` |
 | "Ensure precise timing" has no tolerance. | Samples follow an absolute schedule (no drift); the achieved rate is measured and stored with each result. No pass/fail tolerance is imposed. | `AmmeterTestFramework.run_test` |
-| When does a device or a run pass? | A device passes with at least two valid readings, no real failure and, in count mode, the full count. A run passes if all devices and the unit tests pass. Deliberately injected faults never fail a device. | `finalize_result` |
+| When does a device or a run pass? | A device passes with at least two valid readings, no real failure and, in count mode, the full count. A run passes if all devices and the unit tests pass. | `finalize_result` |
 | Which readings feed the statistics? | Passed readings only, with the sample standard deviation (n-1). | `outcome_statistics` |
 | How is "comparison of historical results" shown? | A table of every statistic per run plus a graph overlay of up to five runs. | `analysis.visualization.history_runs_to_compare` |
 | "Relative accuracy" between ammeter types. | Not claimed. Accuracy needs a trusted reference measurement, which the task does not provide. The report offers consistency instead: the coefficient of variation (standard deviation as a percentage of the mean) per device and run, which is comparable across ammeters of different scale. | not applicable |
@@ -359,8 +358,9 @@ in the code.
 - The supplied `AmmeterTestFramework` is completed and reused; this project
   does not replace it with pytest.
 - Randomized readings are checked against numeric validity and configured
-  emulator bounds, not against exact expected values. Deliberately injected
-  faults are distinguished from real failures.
+  emulator bounds, not against exact expected values. Failures are simulated
+  outside the product, by scenario runs, so the supplied emulators stay as
+  supplied.
 - Standard deviation is the sample standard deviation and requires at least two
   measurements.
 - JSON is the POC archive: one file per run, with all three ammeters. A

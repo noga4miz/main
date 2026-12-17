@@ -1,0 +1,24 @@
+{
+  "name": "all failure kinds",
+  "seed": 7,
+  "ammeters": {
+    "greenlee": {
+      "faults": [
+        {"kind": "timeout", "times": 2},
+        {"kind": "empty_response", "at_cycle": 8},
+        {"kind": "out_of_range", "cycles": [20, 21]}
+      ],
+      "expect": {"status": "failed", "attempts": 50, "failed": 5, "passed": 45}
+    },
+    "entes": {
+      "faults": [
+        {"kind": "connection_error", "from_cycle": 10, "to_cycle": 15}
+      ],
+      "expect": {"status": "failed", "stopped_early": true}
+    },
+    "circutor": {
+      "faults": [{"kind": "invalid_response", "times": 3}],
+      "expect": {"status": "failed", "failed": 3}
+    }
+  }
+}

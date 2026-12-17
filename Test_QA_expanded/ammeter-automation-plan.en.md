@@ -40,7 +40,7 @@ manual check.
 | R12 | Clear, readable code (L122) | Done | `run_test` split into small methods per sampling mode. |
 | R13 | Sample test results as a deliverable (L115) | Done | Two real runs and their report are committed under `sample_results/`; `results/` stays git-ignored for everyday runs. |
 | R14 | README and brief design documentation (L114, L116) | Done | |
-| R15 | Clear, informative result reporting (L103) | Done | Real and simulated failures are separate and only real ones fail a device; one summary table; mean and standard-deviation band; run-comparison table. |
+| R15 | Clear, informative result reporting (L103) | Done | A device fails when any reading fails; scripted scenario runs have their own report; one summary table; mean and standard-deviation band; run-comparison table. |
 
 Optional items in the specification (Bonus): visualization, advanced
 visualization, error simulation, configuration-driven testing, performance
@@ -66,7 +66,7 @@ that one needs a trusted reference measurement (see the README's assumptions).
 - Aligned emulator ports and commands with the three supplied emulators.
 - Reused the supplied shared testing framework and client.
 - Implemented emulator startup and readiness checks in the runner, and
-  emulator control (stop, restart, fault modes) for fault injection.
+  scripted fault scenarios (T19) instead of changing the supplied emulators.
 - Added count-based and duration/frequency sampling modes.
 - Added measurement statistics, explicit per-reading outcomes, and error
   handling.
@@ -129,13 +129,14 @@ the test suite passing.
 
 | Task | What | Status |
 | --- | --- | --- |
-| T12 | Emulator control: stop and restart a server, and server-side fault modes (no reply, slow reply, bad reply, out-of-range value). Tests run against live emulators. | Done |
-| T13 | Fault-injection engine: a seeded random plan (`failures_per_ammeter`) or explicit `scenarios` in the configuration, applied by turning real emulators off or into fault modes during sampling. **Replaces** the old post-hoc marking of valid readings as failed (one mechanism only). Also adds `request_timeout_seconds`. | Done |
+| T12 | Emulator control: stop and restart a server, and server-side fault modes. | Superseded by T19 (the supplied emulators stay unchanged) |
+| T13 | Fault-injection engine in the configuration, applied to real emulators; also added `request_timeout_seconds`. | Replaced by T19 (`request_timeout_seconds` stays) |
 | T14 | Circuit breaker (`max_consecutive_failures`), so an unresponsive device cannot stall a run. | Done |
-| T15 | Align the report, the JSON edit tool and tests with injected faults (the tool can label an edit as injected or as a real failure). | Done |
+| T15 | Align the report, the JSON edit tool and tests with injected faults. | Superseded by T19 (the edit tool was removed) |
 | T16 | README section "Assumptions and requirement ambiguities". | Done |
 | T17 | Consistency metric (coefficient of variation) per device and run: the "performance consistency" bonus. | Done |
 | T18 | Audit for unused or duplicated code and configuration, make documentation and report text match the final behavior, regenerate the sample results. | Done |
+| T19 | **External results simulator** (`--scenario file.json`): scripted faults and expected results, no emulators, a separate report (`latest_auto.html`) with an Expected column. Replaces the fault-injection engine, the emulator fault hooks and the JSON edit tool; real runs have no simulation. | Done |
 | T8 | Capacity/load experiment (see below). | Blocked: needs the load and failure definitions |
 
 ## Capacity/load experiment (required by the project owner)

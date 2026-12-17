@@ -4,8 +4,6 @@ from typing import Any, Dict, Mapping, Optional, Union
 
 import yaml
 
-from src.testing.faults import FAULT_KINDS
-
 AMMETER_TYPES = ("greenlee", "entes", "circutor")
 REQUIRED_METRICS = {
     "mean",
@@ -30,33 +28,6 @@ def _require_positive_number(value: Any, name: str) -> None:
         raise ValueError(f"Configuration value '{name}' must be a positive number")
     if not isfinite(value) or value <= 0:
         raise ValueError(f"Configuration value '{name}' must be a positive number")
-
-
-def _validate_scenario(scenario: Any) -> None:
-    where = "testing.error_simulation.scenarios"
-    if not isinstance(scenario, dict):
-        raise ValueError(f"Each entry of {where} must be a mapping")
-    if scenario.get("ammeter") not in AMMETER_TYPES:
-        raise ValueError(f"{where}: ammeter must be one of {', '.join(AMMETER_TYPES)}")
-    if scenario.get("fault") not in FAULT_KINDS:
-        raise ValueError(f"{where}: fault must be one of {', '.join(FAULT_KINDS)}")
-
-    def cycle(name: str) -> Any:
-        value = scenario.get(name)
-        if value is not None and (
-            isinstance(value, bool) or not isinstance(value, int) or value < 1
-        ):
-            raise ValueError(f"{where}: {name} must be a whole number of at least 1")
-        return value
-
-    at_cycle, first, last = cycle("at_cycle"), cycle("from_cycle"), cycle("to_cycle")
-    if at_cycle is not None:
-        if first is not None or last is not None:
-            raise ValueError(f"{where}: use at_cycle or from_cycle/to_cycle, not both")
-    elif first is None or last is None or first > last:
-        raise ValueError(
-            f"{where}: give at_cycle, or from_cycle and to_cycle with from <= to"
-        )
 
 
 def validate_config(config: Dict[str, Any]) -> None:
@@ -97,44 +68,6 @@ def validate_config(config: Dict[str, Any]) -> None:
     else:
         raise ValueError("testing.sampling.mode must be 'count' or 'duration'")
 
-    error_simulation = _require_mapping(
-        testing.get(
-            "error_simulation",
-            {"enabled": False, "failures_per_ammeter": 0},
-        ),
-        "testing.error_simulation",
-    )
-    if not isinstance(error_simulation.get("enabled"), bool):
-        raise ValueError("testing.error_simulation.enabled must be a boolean")
-    failures_per_ammeter = error_simulation.get("failures_per_ammeter")
-    if (
-        isinstance(failures_per_ammeter, bool)
-        or not isinstance(failures_per_ammeter, int)
-        or failures_per_ammeter < 0
-    ):
-        raise ValueError(
-            "testing.error_simulation.failures_per_ammeter must be a "
-            "non-negative integer"
-        )
-
-    seed = error_simulation.get("seed")
-    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
-        raise ValueError("testing.error_simulation.seed must be an integer or null")
-    fault_kinds = error_simulation.get("fault_kinds")
-    if fault_kinds is not None and (
-        not isinstance(fault_kinds, list)
-        or not fault_kinds
-        or any(kind not in FAULT_KINDS for kind in fault_kinds)
-    ):
-        raise ValueError(
-            "testing.error_simulation.fault_kinds must be a non-empty list of: "
-            + ", ".join(FAULT_KINDS)
-        )
-    scenarios = error_simulation.get("scenarios")
-    if scenarios is not None and not isinstance(scenarios, list):
-        raise ValueError("testing.error_simulation.scenarios must be a list")
-    for scenario in scenarios or []:
-        _validate_scenario(scenario)
     limit = testing.get("max_consecutive_failures")
     if limit is not None and (
         isinstance(limit, bool) or not isinstance(limit, int) or limit < 1

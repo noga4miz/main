@@ -6,22 +6,9 @@ testing:
     sampling_frequency_hz: null
   # Seconds the client waits for a reply before the reading counts as failed.
   request_timeout_seconds: 2.0
-  # Stop sampling a device after this many failed requests in a row (injected
-  # faults do not count); null never stops early.
+  # Stop sampling a device after this many failed requests in a row; null
+  # never stops early.
   max_consecutive_failures: 5
-  error_simulation:
-    enabled: true
-    # Switch real emulators off or make them misbehave during sampling.
-    # failures_per_ammeter random cycles get a random fault from fault_kinds
-    # (default: all of connection_error, timeout, empty_response,
-    # invalid_response, out_of_range). `seed: null` picks a new plan each run;
-    # the seed used is stored in the results, so a plan can be repeated.
-    failures_per_ammeter: 3
-    seed: null
-    # Optional fixed faults, in addition to the random ones:
-    # scenarios:
-    #   - {ammeter: entes, from_cycle: 10, to_cycle: 14, fault: connection_error}
-    #   - {ammeter: greenlee, at_cycle: 5, fault: timeout}
 
 ammeters:
   greenlee:

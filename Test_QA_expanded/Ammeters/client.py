@@ -14,6 +14,11 @@ def request_current_from_ammeter(
         s.connect((host, port))
         s.sendall(command)
         data = s.recv(1024)
+    return parse_measurement(port, data)
+
+
+def parse_measurement(port: int, data: bytes) -> float:
+    """Turn an ammeter reply into a finite float, or raise an explicit error."""
     if not data:
         raise ConnectionError(f"Ammeter on port {port} returned no data")
 

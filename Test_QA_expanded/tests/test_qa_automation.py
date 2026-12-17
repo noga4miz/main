@@ -3,6 +3,8 @@ import io
 import json
 import socket
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -24,9 +26,14 @@ from src.testing.html_report import (
     render_run_report,
 )
 from src.testing.result_store import list_runs, load_run, load_runs, save_run
-from src.testing.run_editor import mutate_run
 from src.testing import suite_runner
-from src.testing.fault_injection import FaultController, build_fault_plan
+from src.testing.scenario import (
+    ScenarioPlayer,
+    build_fault_plan,
+    check_expectations,
+    load_scenario,
+    validate_scenario,
+)
 from src.testing.test_framework import AmmeterTestFramework, calculate_statistics
 from src.utils.config import load_config, validate_config
 from src.utils.logger import TestLogger
@@ -90,7 +97,6 @@ def _count_mode_config():
     sampling["measurements_count"] = 3
     sampling["total_duration_seconds"] = None
     sampling["sampling_frequency_hz"] = None
-    config["testing"]["error_simulation"]["enabled"] = False
     return config
 
 
@@ -140,22 +146,6 @@ class ConfigurationTests(unittest.TestCase):
         config["analysis"]["visualization"]["history_runs_to_compare"] = 6
         with self.assertRaisesRegex(ValueError, "in 1..5"):
             validate_config(config)
-
-    def test_simulated_failure_count_must_be_non_negative_integer(self):
-        config = _count_mode_config()
-        for invalid_count in (-1, 3.0, True):
-            with self.subTest(invalid_count=invalid_count):
-                config["testing"]["error_simulation"][
-                    "failures_per_ammeter"
-                ] = invalid_count
-                with self.assertRaisesRegex(ValueError, "failures_per_ammeter"):
-                    validate_config(config)
-        for valid_count in (0, 3):
-            with self.subTest(valid_count=valid_count):
-                config["testing"]["error_simulation"][
-                    "failures_per_ammeter"
-                ] = valid_count
-                validate_config(config)
 
     def test_translation_widget_must_be_a_boolean(self):
         config = _count_mode_config()
@@ -337,96 +327,6 @@ class MeasurementTests(unittest.TestCase):
                 self.assertEqual(request_current.call_count, 3)
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
-    def test_configured_error_simulation_marks_selected_points_failed(
-        self, request_current
-    ):
-        config = _count_mode_config()
-        config["testing"]["error_simulation"] = {
-            "enabled": True,
-            "failures_per_ammeter": 2,
-            "seed": 5,
-            "fault_kinds": ["timeout"],
-        }
-        config["testing"]["sampling"]["measurements_count"] = 6
-
-        class FakeController:
-            """Stands in for the emulator: a pending fault makes the next
-            request time out, as a stalled device would."""
-
-            def __init__(self):
-                self.pending = None
-                self.events = []
-
-            def apply(self, ammeter, kind):
-                self.pending = kind
-                self.events.append(("apply", ammeter, kind))
-
-            def clear(self, ammeter):
-                self.pending = None
-                self.events.append(("clear", ammeter))
-
-        controller = FakeController()
-
-        def respond(port, command, timeout=None):
-            if controller.pending == "timeout":
-                raise TimeoutError("timed out")
-            return 0.25
-
-        request_current.side_effect = respond
-        with tempfile.TemporaryDirectory() as directory:
-            framework = AmmeterTestFramework(
-                _write_config(directory, config), fault_controller=controller
-            )
-        result = framework.run_test("greenlee")
-
-        # Injected failures are real failures of the request, labelled as
-        # deliberate; they do not fail the device.
-        self.assertEqual(result["status"], "passed")
-        self.assertEqual(result["statistics"]["passed"]["count"], 4)
-        self.assertEqual(result["statistics"]["failed"]["count"], 2)
-        injected = [m for m in result["measurements"] if m.get("injected_fault")]
-        self.assertEqual(len(injected), 2)
-        for reading in injected:
-            self.assertEqual(reading["status"], "failed")
-            self.assertEqual(reading["injected_fault"], "timeout")
-            self.assertEqual(reading["error"]["type"], "TimeoutError")
-        summary = result["error_simulation"]
-        self.assertEqual(summary["injected_failure_count"], 2)
-        self.assertEqual(summary["seed"], 5)
-        self.assertEqual(
-            summary["injected"],
-            [{"cycle": m["cycle"], "fault": "timeout"} for m in injected],
-        )
-        self.assertEqual(
-            [event[0] for event in controller.events], ["apply", "clear"] * 2
-        )
-        # The same seed produces the same plan.
-        with tempfile.TemporaryDirectory() as directory:
-            again = AmmeterTestFramework(
-                _write_config(directory, config), fault_controller=FakeController()
-            ).run_test("greenlee")
-        self.assertEqual(
-            summary["injected"], again["error_simulation"]["injected"]
-        )
-
-    @patch("src.testing.test_framework.request_current_from_ammeter")
-    def test_error_simulation_without_emulator_control_injects_nothing(
-        self, request_current
-    ):
-        config = _count_mode_config()
-        config["testing"]["error_simulation"] = {
-            "enabled": True,
-            "failures_per_ammeter": 2,
-        }
-        request_current.return_value = 0.25
-        with tempfile.TemporaryDirectory() as directory:
-            framework = AmmeterTestFramework(_write_config(directory, config))
-        result = framework.run_test("greenlee")
-        self.assertEqual(result["status"], "passed")
-        self.assertEqual(result["error_simulation"]["injected_failure_count"], 0)
-        self.assertFalse(result["error_simulation"]["active"])
-
-    @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_unresponsive_device_stops_the_run_early(self, request_current):
         config = _count_mode_config()
         config["testing"]["sampling"]["measurements_count"] = 20
@@ -469,45 +369,6 @@ class MeasurementTests(unittest.TestCase):
                 config["testing"]["max_consecutive_failures"] = invalid
                 with self.assertRaisesRegex(ValueError, "max_consecutive_failures"):
                     validate_config(config)
-
-    @patch("src.testing.test_framework.request_current_from_ammeter")
-    def test_injected_faults_do_not_trip_the_failure_limit(self, request_current):
-        config = _count_mode_config()
-        config["testing"]["sampling"]["measurements_count"] = 8
-        config["testing"]["max_consecutive_failures"] = 2
-        config["testing"]["error_simulation"] = {
-            "enabled": True,
-            "failures_per_ammeter": 0,
-            "scenarios": [
-                {"ammeter": "greenlee", "from_cycle": 2, "to_cycle": 5, "fault": "timeout"}
-            ],
-        }
-
-        class Controller:
-            pending = False
-
-            def apply(self, ammeter, kind):
-                self.pending = True
-
-            def clear(self, ammeter):
-                self.pending = False
-
-        controller = Controller()
-
-        def respond(port, command, timeout=None):
-            if controller.pending:
-                raise TimeoutError("timed out")
-            return 0.25
-
-        request_current.side_effect = respond
-        with tempfile.TemporaryDirectory() as directory:
-            framework = AmmeterTestFramework(
-                _write_config(directory, config), fault_controller=controller
-            )
-        result = framework.run_test("greenlee")
-        self.assertEqual(result["sampling"]["attempted_count"], 8)
-        self.assertFalse(result["sampling"]["stopped_early"])
-        self.assertEqual(result["status"], "passed")
 
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_duration_mode_collects_readings(self, request_current):
@@ -661,8 +522,9 @@ class LiveEmulatorTests(unittest.TestCase):
             result = framework.run_test("greenlee")
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["statistics"]["failed"]["count"], 5)
+        # The emulator closes the connection on a command it does not know.
         self.assertIn(
-            "invalid measurement", result["measurements"][0]["error"]["message"]
+            "returned no data", result["measurements"][0]["error"]["message"]
         )
 
     def test_live_ammeter_unreachable_port_is_recorded(self):
@@ -678,201 +540,282 @@ class LiveEmulatorTests(unittest.TestCase):
         )
 
 
-class EmulatorControlTests(unittest.TestCase):
-    """The emulator can be turned off/on and made to misbehave on purpose."""
+class MisbehavingGreenlee(GreenleeAmmeter):
+    """Test-only emulator: answers each connection as scripted.
 
-    def setUp(self):
-        self.emulator = GreenleeAmmeter(_free_port())
-        self.emulator.slow_seconds = 2.0
-        self.addCleanup(self.emulator.stop)
-        with redirect_stdout(io.StringIO()):
-            self.emulator.start()
-        self.command = self.emulator.get_current_command
+    Subclassing keeps the supplied emulator untouched. Script entries: "ok",
+    "empty" (close without reply), "invalid" (not a number), a number as text
+    (sent as the reading), or "slow" (stays silent for a while).
+    """
 
-    def _request(self):
-        with redirect_stdout(io.StringIO()):
-            return request_current_from_ammeter(
-                self.emulator.port, self.command, timeout=0.3
-            )
+    def __init__(self, port, script):
+        super().__init__(port)
+        self.script = list(script)
 
-    def test_emulator_answers_normally_until_a_fault_is_set(self):
-        self.assertGreater(self._request(), 0)
-        self.emulator.set_fault("out_of_range", 150.0)
-        self.assertEqual(self._request(), 150.0)
-        self.emulator.clear_fault()
-        self.assertLess(self._request(), 150.0)
-
-    def test_each_server_fault_surfaces_as_its_own_client_error(self):
-        expectations = {
-            "empty_response": ConnectionError,
-            "invalid_response": ValueError,
-            "timeout": OSError,
-        }
-        for kind, error_type in expectations.items():
-            with self.subTest(fault=kind):
-                self.emulator.set_fault(kind)
-                with self.assertRaises(error_type):
-                    self._request()
-        self.emulator.clear_fault()
-        self.assertGreater(self._request(), 0)
-
-    def test_emulator_can_be_turned_off_and_on_again(self):
-        self.emulator.stop()
-        self.assertFalse(self.emulator.is_running)
-        with self.assertRaises(ConnectionRefusedError):
-            self._request()
-        self.emulator.stop()  # repeating is harmless
-        with redirect_stdout(io.StringIO()):
-            self.emulator.start()
-        self.assertTrue(self.emulator.is_running)
-        self.assertGreater(self._request(), 0)
-
-    def test_emulator_rejects_unknown_fault_kinds(self):
-        for arguments in (("nonsense",), ("out_of_range",)):
-            with self.subTest(arguments=arguments):
-                with self.assertRaises(ValueError):
-                    self.emulator.set_fault(*arguments)
+    def start_server(self, ready_event=None):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server.bind(("localhost", self.port))
+            server.listen()
+            if ready_event is not None:
+                ready_event.set()
+            while True:
+                conn, _ = server.accept()
+                with conn:
+                    conn.recv(1024)
+                    step = self.script.pop(0) if self.script else "ok"
+                    if step == "ok":
+                        conn.sendall(str(self.measure_current()).encode())
+                    elif step == "invalid":
+                        conn.sendall(b"ERROR: device fault")
+                    elif step == "slow":
+                        time.sleep(1.0)
+                    elif step != "empty":
+                        conn.sendall(step.encode())
 
 
-class FaultPlanTests(unittest.TestCase):
-    def test_explicit_scenarios_fill_the_requested_cycles(self):
-        simulation = {
-            "failures_per_ammeter": 0,
-            "scenarios": [
-                {"ammeter": "entes", "from_cycle": 3, "to_cycle": 5, "fault": "connection_error"},
-                {"ammeter": "entes", "at_cycle": 8, "fault": "timeout"},
-                {"ammeter": "greenlee", "at_cycle": 1, "fault": "timeout"},
-            ],
-        }
-        plan = build_fault_plan(simulation, "entes", 10, seed=1)
-        self.assertEqual(
-            plan,
-            {3: "connection_error", 4: "connection_error", 5: "connection_error", 8: "timeout"},
-        )
-        self.assertEqual(build_fault_plan(simulation, "circutor", 10, seed=1), {})
+class ServerFaultTests(unittest.TestCase):
+    """The real client and framework against a server that misbehaves."""
 
-    def test_random_plan_is_repeatable_and_leaves_cycles_untouched(self):
-        simulation = {"failures_per_ammeter": 3, "fault_kinds": ["timeout", "empty_response"]}
-        first = build_fault_plan(simulation, "greenlee", 20, seed=42)
-        self.assertEqual(first, build_fault_plan(simulation, "greenlee", 20, seed=42))
-        self.assertNotEqual(first, build_fault_plan(simulation, "greenlee", 20, seed=43))
-        self.assertEqual(len(first), 3)
-        self.assertTrue(set(first.values()) <= {"timeout", "empty_response"})
-        self.assertTrue(all(1 <= cycle <= 20 for cycle in first))
-        # Another ammeter gets its own plan from the same seed.
-        self.assertNotEqual(first, build_fault_plan(simulation, "entes", 20, seed=42))
-
-    def test_plan_always_leaves_two_cycles_without_faults(self):
-        plan = build_fault_plan({"failures_per_ammeter": 50}, "greenlee", 5, seed=1)
-        self.assertEqual(len(plan), 3)
-        window = {"scenarios": [{"ammeter": "greenlee", "from_cycle": 1, "to_cycle": 99, "fault": "timeout"}]}
-        self.assertEqual(sorted(build_fault_plan(window, "greenlee", 4, seed=1)), [1, 2, 3, 4])
-
-    def test_configuration_validates_fault_settings(self):
-        config = _count_mode_config()
-        simulation = config["testing"]["error_simulation"]
-        simulation.update(
-            seed=7,
-            fault_kinds=["timeout"],
-            scenarios=[{"ammeter": "entes", "at_cycle": 2, "fault": "timeout"}],
-        )
-        config["testing"]["request_timeout_seconds"] = 0.5
-        validate_config(config)
-        invalid = [
-            ("seed", "7"),
-            ("seed", True),
-            ("fault_kinds", []),
-            ("fault_kinds", ["explode"]),
-            ("scenarios", "all"),
-            ("scenarios", [{"ammeter": "nobody", "at_cycle": 1, "fault": "timeout"}]),
-            ("scenarios", [{"ammeter": "entes", "at_cycle": 1, "fault": "explode"}]),
-            ("scenarios", [{"ammeter": "entes", "fault": "timeout"}]),
-            ("scenarios", [{"ammeter": "entes", "at_cycle": 0, "fault": "timeout"}]),
-            ("scenarios", [{"ammeter": "entes", "from_cycle": 5, "to_cycle": 2, "fault": "timeout"}]),
-            ("scenarios", [{"ammeter": "entes", "at_cycle": 1, "from_cycle": 1, "to_cycle": 2, "fault": "timeout"}]),
-        ]
-        for key, value in invalid:
-            with self.subTest(key=key, value=value):
-                broken = copy.deepcopy(config)
-                broken["testing"]["error_simulation"][key] = value
-                with self.assertRaises(ValueError):
-                    validate_config(broken)
-        config["testing"]["request_timeout_seconds"] = 0
-        with self.assertRaisesRegex(ValueError, "request_timeout_seconds"):
-            validate_config(config)
-
-
-class FaultInjectionLiveTests(unittest.TestCase):
-    """Every fault kind, injected by controlling real emulators."""
+    SCRIPT = ["ok", "empty", "invalid", "150", "ok", "slow"]
 
     @classmethod
     def setUpClass(cls):
         cls.config = _count_mode_config()
-        cls.config["testing"]["sampling"]["measurements_count"] = 9
+        cls.config["testing"]["sampling"]["measurements_count"] = len(cls.SCRIPT)
         cls.config["testing"]["request_timeout_seconds"] = 0.3
-        cls.config["testing"]["error_simulation"] = {
-            "enabled": True,
-            "failures_per_ammeter": 0,
-            "scenarios": [
-                {"ammeter": "greenlee", "at_cycle": 2, "fault": "connection_error"},
-                {"ammeter": "greenlee", "at_cycle": 3, "fault": "timeout"},
-                {"ammeter": "greenlee", "at_cycle": 4, "fault": "empty_response"},
-                {"ammeter": "greenlee", "at_cycle": 5, "fault": "invalid_response"},
-                {"ammeter": "greenlee", "from_cycle": 6, "to_cycle": 7, "fault": "out_of_range"},
-            ],
-        }
-        for settings in cls.config["ammeters"].values():
-            settings["port"] = _free_port()
+        cls.config["testing"]["max_consecutive_failures"] = None
+        port = _free_port()
+        cls.config["ammeters"]["greenlee"]["port"] = port
+        emulator = MisbehavingGreenlee(port, cls.SCRIPT)
+        ready = threading.Event()
+        threading.Thread(
+            target=emulator.start_server, kwargs={"ready_event": ready}, daemon=True
+        ).start()
+        assert ready.wait(5)
         cls.directory = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.directory.cleanup)
-        config_path = _write_config(cls.directory.name, cls.config)
         with redirect_stdout(io.StringIO()):
-            cls.fleet = start_emulator_fleet(cls.config)
-        for emulator in cls.fleet.values():
-            cls.addClassCleanup(emulator.stop)
-        controller = FaultController(
-            cls.fleet,
-            0.3,
-            {n: s["current_range_a"] for n, s in cls.config["ammeters"].items()},
-        )
-        cls.framework = AmmeterTestFramework(config_path, fault_controller=controller)
-        with redirect_stdout(io.StringIO()):
-            cls.greenlee = cls.framework.run_test("greenlee")
-            cls.entes = cls.framework.run_test("entes")
+            cls.result = AmmeterTestFramework(
+                _write_config(cls.directory.name, cls.config)
+            ).run_test("greenlee")
 
-    def test_each_fault_kind_produces_its_real_client_error(self):
-        by_cycle = {m["cycle"]: m for m in self.greenlee["measurements"]}
+    def test_each_server_misbehaviour_surfaces_as_its_own_error(self):
+        by_cycle = {m["cycle"]: m for m in self.result["measurements"]}
         expected = {
-            2: ("connection_error", "ConnectionRefusedError"),
-            3: ("timeout", "TimeoutError"),
-            4: ("empty_response", "ConnectionError"),
-            5: ("invalid_response", "ValueError"),
-            6: ("out_of_range", "ValueError"),
-            7: ("out_of_range", "ValueError"),
+            2: "ConnectionError",  # closed without data
+            3: "ValueError",  # not a number
+            4: "ValueError",  # outside the configured range
+            6: "TimeoutError",  # silent
         }
-        for cycle, (fault, error_type) in expected.items():
-            with self.subTest(cycle=cycle, fault=fault):
-                reading = by_cycle[cycle]
-                self.assertEqual(reading["status"], "failed")
-                self.assertEqual(reading["injected_fault"], fault)
-                self.assertEqual(reading["error"]["type"], error_type)
-        self.assertIn("outside the configured range", by_cycle[6]["error"]["message"])
-        self.assertIsNone(by_cycle[3]["value"])
-        self.assertGreater(by_cycle[6]["value"], 100.0)
+        for cycle, error_type in expected.items():
+            with self.subTest(cycle=cycle):
+                self.assertEqual(by_cycle[cycle]["status"], "failed")
+                self.assertEqual(by_cycle[cycle]["error"]["type"], error_type)
+        self.assertIn("returned no data", by_cycle[2]["error"]["message"])
+        self.assertIn("outside the configured range", by_cycle[4]["error"]["message"])
+        self.assertEqual(by_cycle[4]["value"], 150.0)
 
-    def test_the_device_recovers_after_every_injected_fault(self):
-        passed = [m["cycle"] for m in self.greenlee["measurements"] if m["status"] == "passed"]
-        self.assertEqual(passed, [1, 8, 9])
-        self.assertEqual(self.greenlee["error_simulation"]["injected_failure_count"], 6)
-        self.assertTrue(all(e.is_running for e in self.fleet.values()))
-        self.assertTrue(all(e.fault is None for e in self.fleet.values()))
+    def test_the_device_keeps_answering_after_each_fault(self):
+        passed = [m["cycle"] for m in self.result["measurements"] if m["status"] == "passed"]
+        self.assertEqual(passed, [1, 5])
+        self.assertEqual(self.result["status"], "failed")
 
-    def test_injected_failures_do_not_fail_the_device_and_spare_the_others(self):
-        self.assertEqual(self.greenlee["status"], "passed")
-        self.assertEqual(self.greenlee["statistics"]["failed"]["count"], 6)
-        self.assertEqual(self.entes["status"], "passed")
-        self.assertEqual(self.entes["statistics"]["failed"]["count"], 0)
-        self.assertEqual(self.entes["error_simulation"]["injected_failure_count"], 0)
+    def test_a_port_nobody_listens_on_is_a_refused_connection(self):
+        with self.assertRaises(ConnectionRefusedError):
+            request_current_from_ammeter(_free_port(), b"MEASURE", timeout=0.3)
+
+
+def _scenario(**ammeters):
+    return {"name": "test", "seed": 3, "ammeters": ammeters}
+
+
+def _scripted_framework(scenario, count=20):
+    config = _count_mode_config()
+    config["testing"]["sampling"]["measurements_count"] = count
+    directory = tempfile.TemporaryDirectory()
+    framework = AmmeterTestFramework(
+        _write_config(directory.name, config), scenario=ScenarioPlayer(scenario)
+    )
+    directory.cleanup()
+    return framework
+
+
+class ScenarioTests(unittest.TestCase):
+    """Scripted runs: results come from a JSON file, no emulator is started."""
+
+    NAMES = ("greenlee", "entes", "circutor")
+
+    def test_plan_places_explicit_and_random_faults(self):
+        faults = [
+            {"kind": "timeout", "at_cycle": 2},
+            {"kind": "connection_error", "from_cycle": 4, "to_cycle": 6},
+            {"kind": "empty_response", "cycles": [9, 10]},
+            {"kind": "invalid_response", "times": 3},
+        ]
+        plan = build_fault_plan(faults, 20, seed=1, ammeter_type="entes")
+        self.assertEqual(plan[2], "timeout")
+        self.assertEqual({plan[c] for c in (4, 5, 6)}, {"connection_error"})
+        self.assertEqual({plan[c] for c in (9, 10)}, {"empty_response"})
+        self.assertEqual(list(plan.values()).count("invalid_response"), 3)
+        self.assertEqual(plan, build_fault_plan(faults, 20, seed=1, ammeter_type="entes"))
+        self.assertNotEqual(plan, build_fault_plan(faults, 20, seed=2, ammeter_type="entes"))
+        self.assertNotEqual(plan, build_fault_plan(faults, 20, seed=1, ammeter_type="greenlee"))
+
+    def test_invalid_scenarios_are_rejected_with_a_reason(self):
+        good = {"kind": "timeout", "at_cycle": 1}
+        cases = {
+            "not an object": [],
+            "unknown ammeter": _scenario(toaster={"faults": []}),
+            "unknown fault kind": _scenario(greenlee={"faults": [{"kind": "smoke", "at_cycle": 1}]}),
+            "two placements": _scenario(greenlee={"faults": [{"kind": "timeout", "at_cycle": 1, "times": 2}]}),
+            "no placement": _scenario(greenlee={"faults": [{"kind": "timeout"}]}),
+            "bad cycle": _scenario(greenlee={"faults": [{"kind": "timeout", "at_cycle": 0}]}),
+            "reversed range": _scenario(greenlee={"faults": [{"kind": "timeout", "from_cycle": 5, "to_cycle": 2}]}),
+            "unknown expectation": _scenario(greenlee={"faults": [good], "expect": {"mood": "good"}}),
+            "bad expected status": _scenario(greenlee={"faults": [good], "expect": {"status": "meh"}}),
+        }
+        for label, scenario in cases.items():
+            with self.subTest(label):
+                with self.assertRaises(ValueError):
+                    validate_scenario(scenario, self.NAMES)
+        validate_scenario(_scenario(greenlee={"faults": [good]}), self.NAMES)
+        for faults in ([{"kind": "timeout", "at_cycle": 99}],
+                       [{"kind": "timeout", "at_cycle": 1}, {"kind": "empty_response", "at_cycle": 1}],
+                       [{"kind": "timeout", "times": 30}]):
+            with self.subTest(faults=faults):
+                with self.assertRaises(ValueError):
+                    build_fault_plan(faults, 20, seed=0, ammeter_type="greenlee")
+
+    def test_every_fault_kind_fails_the_way_the_real_client_reports_it(self):
+        faults = [
+            {"kind": "connection_error", "at_cycle": 1},
+            {"kind": "timeout", "at_cycle": 2},
+            {"kind": "empty_response", "at_cycle": 3},
+            {"kind": "invalid_response", "at_cycle": 4},
+            {"kind": "out_of_range", "at_cycle": 5},
+        ]
+        framework = _scripted_framework(_scenario(greenlee={"faults": faults}), count=10)
+        result = framework.run_test("greenlee")
+        errors = {m["cycle"]: m["error"] for m in result["measurements"] if m["error"]}
+        self.assertEqual(
+            {c: e["type"] for c, e in errors.items()},
+            {1: "ConnectionRefusedError", 2: "TimeoutError", 3: "ConnectionError",
+             4: "ValueError", 5: "ValueError"},
+        )
+        self.assertIn("Connection refused", errors[1]["message"])
+        self.assertIn("returned no data", errors[3]["message"])
+        self.assertIn("outside the configured range", errors[5]["message"])
+        self.assertEqual(
+            [m["scenario_fault"] for m in result["measurements"][:5]],
+            ["connection_error", "timeout", "empty_response", "invalid_response", "out_of_range"],
+        )
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["statistics"]["failed"]["count"], 5)
+
+    def test_unfaulted_readings_are_repeatable_and_inside_the_range(self):
+        values = []
+        for _ in range(2):
+            framework = _scripted_framework(_scenario(entes={"faults": []}), count=8)
+            result = framework.run_test("entes")
+            values.append([m["value"] for m in result["measurements"]])
+            self.assertEqual(result["status"], "passed")
+        self.assertEqual(values[0], values[1])
+        lower, upper = framework.config["ammeters"]["entes"]["current_range_a"]
+        self.assertTrue(all(lower <= v <= upper for v in values[0]))
+
+    def test_expectations_are_compared_with_the_result(self):
+        faults = [{"kind": "timeout", "times": 2}]
+        framework = _scripted_framework(
+            _scenario(greenlee={"faults": faults, "expect": {"status": "failed", "failed": 2, "passed": 18}}),
+            count=20,
+        )
+        result = framework.run_test("greenlee")
+        self.assertTrue(result["expectation"]["ok"])
+        wrong = check_expectations(result, {"failed": 3, "stopped_early": False, "attempts": 20})
+        self.assertFalse(wrong["ok"])
+        self.assertEqual({c["name"]: c["ok"] for c in wrong["checks"]},
+                         {"attempts": True, "failed": False, "stopped_early": True})
+
+    def test_consecutive_faults_stop_the_run_like_a_dead_device(self):
+        faults = [{"kind": "connection_error", "from_cycle": 3, "to_cycle": 12}]
+        framework = _scripted_framework(
+            _scenario(entes={"faults": faults, "expect": {"stopped_early": True, "attempts": 7}}),
+            count=20,
+        )
+        result = framework.run_test("entes")
+        self.assertEqual(result["error"]["type"], "DeviceUnresponsive")
+        self.assertTrue(result["expectation"]["ok"])
+
+    def test_scenario_file_loads_and_drives_a_full_run_without_emulators(self):
+        config = _count_mode_config()
+        scenario = _scenario(
+            greenlee={"faults": [{"kind": "timeout", "times": 2}],
+                      "expect": {"status": "failed", "failed": 2}},
+            entes={"faults": [], "expect": {"status": "passed"}},
+            circutor={"faults": [], "expect": {"status": "passed"}},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            config["result_management"]["output_directory"] = directory
+            scenario_path = Path(directory) / "scenario.json"
+            scenario_path.write_text(json.dumps(scenario), encoding="utf-8")
+            self.assertEqual(load_scenario(scenario_path, self.NAMES), scenario)
+            with patch.object(run_tests, "start_emulator_fleet") as fleet, redirect_stdout(io.StringIO()):
+                with patch.object(
+                    run_tests, "AmmeterTestFramework",
+                    side_effect=lambda path: AmmeterTestFramework(_write_config(directory, config)),
+                ):
+                    result = run_tests.main(scenario_path=scenario_path)
+            fleet.assert_not_called()
+            self.assertEqual(result["status"], "passed")
+            self.assertTrue(result["scenario"]["expectations_met"])
+            self.assertIsNone(result["test_suite"])
+            saved = load_run(result["run_id"], directory)
+            self.assertEqual(saved["scenario"]["name"], "test")
+            self.assertTrue((Path(directory) / "html" / "latest_auto.html").is_file())
+            self.assertFalse((Path(directory) / "html" / "latest.html").exists())
+
+            scenario["ammeters"]["entes"]["expect"] = {"status": "failed"}
+            scenario_path.write_text(json.dumps(scenario), encoding="utf-8")
+            with redirect_stdout(io.StringIO()), patch.object(
+                run_tests, "AmmeterTestFramework",
+                side_effect=lambda path: AmmeterTestFramework(_write_config(directory, config)),
+            ):
+                unmet = run_tests.main(scenario_path=scenario_path)
+            self.assertEqual(unmet["status"], "failed")
+
+    def test_scenario_report_is_marked_and_shows_the_expected_column(self):
+        framework = _scripted_framework(
+            _scenario(greenlee={"faults": [{"kind": "timeout", "times": 2}],
+                                "expect": {"status": "failed", "failed": 5}}),
+            count=10,
+        )
+        run = _run_result(framework.config)
+        run["ammeters"]["greenlee"] = framework.run_test("greenlee")
+        run["scenario"] = {"name": "test", "seed": 3, "expectations_met": False}
+        report = render_run_report(run)
+        self.assertIn("Scenario run (simulated)", report)
+        self.assertIn("Simulated run, not real measurements", report)
+        self.assertIn("<th>Expected</th>", report)
+        self.assertIn("failed: expected 5, got 2", report)
+        self.assertIn('class="scenario"', report)
+        self.assertIn("not part of a scenario run", report)
+        self.assertNotIn("<th>Expected</th>", render_run_report(_run_result(framework.config)))
+
+    def test_scenario_runs_stay_out_of_the_comparison_with_real_runs(self):
+        config = _count_mode_config()
+        config["analysis"]["visualization"]["history_runs_to_compare"] = 3
+        real, scripted = _run_result(config), _run_result(config)
+        real["started_at"], scripted["started_at"] = "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"
+        scripted["scenario"] = {"name": "x", "seed": 0, "expectations_met": True}
+        latest = _run_result(config)
+        latest["started_at"] = "2026-01-03T00:00:00Z"
+        with tempfile.TemporaryDirectory() as directory:
+            for run in (real, scripted):
+                save_run(run, directory)
+            report = generate_report(latest, directory).read_text(encoding="utf-8")
+        self.assertIn(real["run_id"][:8], report)
+        self.assertNotIn(scripted["run_id"][:8], report)
 
 
 class ResultAndReportTests(unittest.TestCase):
@@ -912,59 +855,15 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertNotIn("Baseline projection", report)
         self.assertIn("coefficient of variation", report)
         self.assertRegex(report, r"<td>\d+\.\d %</td>")
-        for heading in ("Attempts", "Passed", "Failed", "Simulated", "Std dev", "CV"):
+        for heading in ("Attempts", "Passed", "Failed", "Std dev", "CV"):
             self.assertIn(f"<th>{heading}", report)
         self.assertIn("Readings passed", report)
-        self.assertIn("Real failures", report)
-        self.assertIn("Simulated faults", report)
+        self.assertIn("Failures", report)
 
         run["ammeters"]["greenlee"]["sampling"]["mode"] = "duration"
         self.assertIn(
             "measured rate 2.000000 readings/second", render_run_report(run)
         )
-
-    def test_html_report_separates_real_and_injected_failures(self):
-        config = _count_mode_config()
-        run = _run_result(config)
-        greenlee = run["ammeters"]["greenlee"]
-        greenlee["measurements"][1].update(
-            status="failed",
-            value=None,
-            injected_fault="timeout",
-            error={"type": "TimeoutError", "message": "timed out"},
-        )
-        greenlee["measurements"][2].update(
-            status="failed",
-            value=1000.0,
-            error={"type": "ValueError", "message": "device unavailable"},
-        )
-        greenlee["error_simulation"] = {"enabled": True, "seed": 99}
-        greenlee["status"] = "failed"
-        run["status"] = "failed"
-        run["configuration"]["testing"]["error_simulation"].update(
-            {"enabled": True, "failures_per_ammeter": 1}
-        )
-
-        report = render_run_report(run)
-        self.assertRegex(
-            report,
-            r"Readings passed</span>\s*<strong class=\"pass-number\">7</strong>",
-        )
-        self.assertRegex(
-            report,
-            r"Real failures</span>\s*<strong class=\"fail-number\">1</strong>",
-        )
-        self.assertRegex(
-            report,
-            r"Simulated faults</span>\s*<strong class=\"sim-number\">1</strong>",
-        )
-        self.assertIn("Simulated: timeout", report)
-        self.assertIn("Real failure", report)
-        self.assertIn("device unavailable", report)
-        self.assertIn("1 simulated faults injected into the emulators in this run", report)
-        self.assertIn("random target 1 per ammeter, seed 99", report)
-        for color in ("#22c55e", "#ef4444"):
-            self.assertIn(color, report)
 
     def test_report_tables_and_graphs_follow_the_configuration(self):
         run = _run_result(_count_mode_config())
@@ -996,6 +895,19 @@ class ResultAndReportTests(unittest.TestCase):
         ) + ["kurtosis"]
         with self.assertRaisesRegex(ValueError, "unknown metric"):
             validate_config(config)
+
+    def test_report_tool_lists_runs_and_rebuilds_the_report(self):
+        run = _run_result(_count_mode_config())
+        with tempfile.TemporaryDirectory() as directory:
+            save_run(run, directory)
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(report_tool.main(["--results-dir", directory, "list"]), 0)
+                self.assertEqual(report_tool.main(["--results-dir", directory, "render"]), 0)
+                self.assertEqual(
+                    report_tool.main(["--results-dir", directory, "render", "--run", "zzz"]), 2
+                )
+            self.assertIn(run["run_id"], output.getvalue())
+            self.assertTrue((Path(directory) / "html" / "latest.html").is_file())
 
     def test_report_shows_dates_as_plain_utc_time(self):
         run = _run_result(_count_mode_config())
@@ -1117,6 +1029,7 @@ class ResultAndReportTests(unittest.TestCase):
             config["result_management"]["output_directory"] = directory
             framework = SimpleNamespace(
                 config=config,
+                scenario=None,
                 run_test=lambda name: _device_result(config, name),
             )
             with patch.object(
@@ -1146,132 +1059,6 @@ class ResultAndReportTests(unittest.TestCase):
                 list((Path(directory) / "html").glob("*.html")),
                 [report_path],
             )
-
-
-class RunEditorTests(unittest.TestCase):
-    def setUp(self):
-        self.run = _run_result(_count_mode_config())
-
-    def test_run_editor_creates_labelled_copy_and_keeps_original(self):
-        original = json.loads(json.dumps(self.run))
-        edited = mutate_run(self.run, faults=["greenlee:1:timeout"])
-        self.assertEqual(self.run, original)
-        self.assertNotEqual(edited["run_id"], self.run["run_id"])
-        self.assertEqual(edited["derived_from"]["run_id"], self.run["run_id"])
-        self.assertEqual(
-            edited["derived_from"]["modifications"], ["fault greenlee:1:timeout"]
-        )
-
-    def test_run_editor_applies_every_fault_kind_and_recomputes(self):
-        expected_types = {
-            "timeout": "TimeoutError",
-            "connection_error": "ConnectionRefusedError",
-            "empty_response": "ConnectionError",
-            "invalid_response": "ValueError",
-            "out_of_range": "ValueError",
-        }
-        for kind, error_type in expected_types.items():
-            with self.subTest(kind=kind):
-                edited = mutate_run(self.run, faults=[f"entes:2:{kind}"])
-                result = edited["ammeters"]["entes"]
-                reading = result["measurements"][1]
-                self.assertEqual(reading["status"], "failed")
-                self.assertEqual(reading["error"]["type"], error_type)
-                self.assertEqual(result["status"], "failed")
-                self.assertEqual(result["statistics"]["passed"]["count"], 2)
-                self.assertEqual(result["statistics"]["failed"]["count"], 1)
-                self.assertEqual(edited["status"], "failed")
-                self.assertEqual(
-                    edited["ammeters"]["greenlee"]["status"], "passed"
-                )
-        timeout = mutate_run(self.run, faults=["entes:2:timeout"])
-        self.assertIsNone(timeout["ammeters"]["entes"]["measurements"][1]["value"])
-        outlier = mutate_run(self.run, faults=["entes:2:out_of_range"])
-        self.assertGreater(
-            outlier["ammeters"]["entes"]["measurements"][1]["value"], 200.0
-        )
-
-    def test_run_editor_injected_failure_does_not_fail_the_device(self):
-        edited = mutate_run(self.run, faults=["greenlee:1:timeout:injected"])
-        result = edited["ammeters"]["greenlee"]
-        self.assertEqual(result["measurements"][0]["injected_fault"], "timeout")
-        self.assertEqual(result["status"], "passed")
-        self.assertEqual(edited["status"], "passed")
-        self.assertEqual(result["error_simulation"]["injected_failure_count"], 1)
-        self.assertEqual(
-            result["error_simulation"]["injected"],
-            [{"cycle": 1, "fault": "timeout"}],
-        )
-        real = mutate_run(edited, faults=["greenlee:1:timeout"])
-        self.assertNotIn("injected_fault", real["ammeters"]["greenlee"]["measurements"][0])
-        self.assertEqual(real["ammeters"]["greenlee"]["status"], "failed")
-
-    def test_run_editor_value_changes_follow_the_range_rule(self):
-        edited = mutate_run(self.run, values=["greenlee:1:0.9", "entes:3:999"])
-        greenlee = edited["ammeters"]["greenlee"]
-        self.assertEqual(greenlee["measurements"][0]["value"], 0.9)
-        self.assertEqual(greenlee["status"], "passed")
-        self.assertAlmostEqual(
-            greenlee["statistics"]["passed"]["mean"], (0.9 + 0.3 + 0.4) / 3
-        )
-        entes = edited["ammeters"]["entes"]
-        self.assertEqual(entes["measurements"][2]["status"], "failed")
-        self.assertIn("outside the configured range",
-                      entes["measurements"][2]["error"]["message"])
-
-    def test_run_editor_rejects_invalid_requests(self):
-        for kwargs in (
-            {},
-            {"faults": ["greenlee:1:oops"]},
-            {"faults": ["greenlee:99:timeout"]},
-            {"faults": ["nobody:1:timeout"]},
-            {"faults": ["greenlee:timeout"]},
-            {"faults": ["greenlee:1:timeout:real"]},
-            {"values": ["greenlee:1:0.5:injected"]},
-            {"values": ["greenlee:1:abc"]},
-            {"values": ["greenlee:1:nan"]},
-        ):
-            with self.subTest(kwargs=kwargs):
-                with self.assertRaises(ValueError):
-                    mutate_run(self.run, **kwargs)
-
-    def test_report_tool_edits_a_copy_and_rebuilds_the_report(self):
-        with tempfile.TemporaryDirectory() as directory:
-            save_run(self.run, directory)
-            with redirect_stdout(io.StringIO()) as output:
-                code = report_tool.main(
-                    [
-                        "--results-dir", directory, "mutate",
-                        "--fault", "greenlee:2:timeout",
-                        "--value", "circutor:1:0.05",
-                    ]
-                )
-            self.assertEqual(code, 0)
-            runs = list_runs(directory)
-            self.assertEqual(len(runs), 2)
-            self.assertEqual(load_run(self.run["run_id"], directory), self.run)
-            report = (Path(directory) / "html" / "latest.html").read_text(
-                encoding="utf-8"
-            )
-            self.assertIn("Edited copy.", report)
-            self.assertIn("fault greenlee:2:timeout", report)
-            self.assertIn("timed out", report)
-
-            (Path(directory) / "html" / "latest.html").unlink()
-            with redirect_stdout(io.StringIO()):
-                self.assertEqual(
-                    report_tool.main(["--results-dir", directory, "render"]), 0
-                )
-                self.assertEqual(
-                    report_tool.main(["--results-dir", directory, "list"]), 0
-                )
-                self.assertEqual(
-                    report_tool.main(
-                        ["--results-dir", directory, "render", "--run", "zzz"]
-                    ),
-                    2,
-                )
-            self.assertTrue((Path(directory) / "html" / "latest.html").is_file())
 
 
 class LoggingTests(unittest.TestCase):
@@ -1345,6 +1132,7 @@ class LoggingTests(unittest.TestCase):
             config["result_management"]["output_directory"] = directory
             framework = SimpleNamespace(
                 config=config,
+                scenario=None,
                 run_test=lambda name: _device_result(config, name),
             )
             with patch.object(

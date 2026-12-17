@@ -1,3 +1,4 @@
+import threading
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
@@ -37,9 +38,13 @@ def start_emulator_fleet(
         ammeters[name] = ammeter
 
     for name, ammeter in ammeters.items():
-        try:
-            ammeter.start(startup_timeout)
-        except TimeoutError:
+        ready = threading.Event()
+        threading.Thread(
+            target=ammeter.start_server,
+            kwargs={"ready_event": ready},
+            daemon=True,
+        ).start()
+        if not ready.wait(startup_timeout):
             raise TimeoutError(f"{name} ammeter server did not start in time")
     return ammeters
 
