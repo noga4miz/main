@@ -18,6 +18,7 @@ except ImportError:  # pragma: no cover - exercised by patching `go`
 
 from ..utils.config import PROJECT_ROOT
 from ..utils.logger import logs_directory
+from .findings import FINDINGS
 from .result_store import list_runs
 from .test_framework import outcome_statistics
 
@@ -593,6 +594,7 @@ def build_report_data(
         "measurements": measurements,
         "unit_tests": _unit_tests_payload(run_result),
         "log": log_lines,
+        "findings": FINDINGS,
         "settings": {
             "metrics": [
                 {"key": key, "label": METRIC_LABELS[key]} for key in _report_metrics(run_result)

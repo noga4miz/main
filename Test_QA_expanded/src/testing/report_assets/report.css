@@ -38,6 +38,9 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pill.passed { color: #86efac; background: #14532d55; border-color: #166534; }
 .pill.failed { color: #fca5a5; background: #7f1d1d55; border-color: #991b1b; }
 .pill.skipped, .pill.unknown { color: var(--text-2); background: #27272a; border-color: #52525b; }
+.pill.sev-high { color: #fca5a5; background: #7f1d1d55; border-color: #991b1b; }
+.pill.sev-medium { color: #fcd34d; background: #78350f55; border-color: #92400e; }
+.pill.sev-low { color: var(--text-2); background: #27272a; border-color: #52525b; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; flex: none; }
 .dot.passed { background: var(--pass); } .dot.failed { background: var(--fail); } .dot.skipped, .dot.unknown { background: var(--skip); }
 .tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 6px; background: #27272a; color: var(--text-2); font-size: .78rem; }

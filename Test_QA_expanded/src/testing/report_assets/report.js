@@ -357,6 +357,19 @@
         : '<p class="empty">No readable log for this run.</p>');
   }
 
+  function renderFindings() {
+    var order = { high: 0, medium: 1, low: 2 };
+    $("#page-findings").innerHTML = "<h1>Findings in the supplied code</h1>" +
+      '<p class="muted">Problems noticed in the code we were given, and what was changed. ' +
+      "<code>git diff</code> against the first commit of this folder shows every change.</p>" +
+      D.findings.slice().sort(function (a, b) { return order[a.severity] - order[b.severity]; }).map(function (f) {
+        return '<div class="card" style="margin-top:14px"><h2><span class="tag">' + esc(f.id) + "</span>" + esc(f.title) + ' <span class="pill sev-' + esc(f.severity) + '">' +
+          cap(esc(f.severity)) + '</span></h2><dl class="kv"><dt>Problem</dt><dd>' + esc(f.problem) + "</dd><dt>Fixed by</dt><dd>" + esc(f.fix) +
+          '</dd><dt>Where</dt><dd translate="no"><code>' + esc(f.where) + "</code></dd></dl></div>";
+      }).join("");
+    $('#nav a[data-page="findings"]').textContent = "Findings (" + D.findings.length + ")";
+  }
+
   /* ---------- navigation ---------- */
   function navigate(page) {
     document.querySelectorAll("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.page === page); });
@@ -373,5 +386,5 @@
     state.selected = first ? first.key : null;
   }
   selectDefault();
-  overview(); renderGraphs(); renderLog(); renderTree(); renderDetail();
+  overview(); renderGraphs(); renderLog(); renderFindings(); renderTree(); renderDetail();
 })();

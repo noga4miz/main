@@ -174,6 +174,23 @@ into the comparison of real runs.
 Configuration is validated before use. Conflicting sampling modes, missing
 device settings, invalid ports, and invalid ranges are reported as errors.
 
+## Issues found in the supplied code
+
+The supplied emulator code could not produce a measurement as delivered. What
+was found and changed (the first commit of this folder is the untouched
+baseline, so `git diff` shows each change; the report lists the same table on
+its **Findings** page, from [`src/testing/findings.py`](src/testing/findings.py)):
+
+| # | Problem | Severity | Fix |
+|---|---------|----------|-----|
+| F1 | `main.py` used ports 5001-5003; the README and configuration use 5000-5002 | medium | Ports follow the README and are set only in `config.yaml` |
+| F2 | The commented-out requests sent partial commands to the wrong ports; the emulator needs the full command, otherwise it sends nothing ("No data received"). The Circutor command in the configuration also lacked `-current` | high | Full commands in the configuration, checked against the emulators at startup |
+| F3 | A fixed 5 s sleep for the servers to start | low | A ready event per emulator; a clear failure on timeout |
+| F4 | "Address already in use" on a second run | medium | `SO_REUSEADDR` |
+| F5 | The client had no timeout, printed instead of returning, and accepted any text | high | Timeout, float result, explicit errors for empty or non-numeric replies |
+| F6 | `run_test` was an empty stub; `config.yaml` was all commented out or `NULL` | high | Implemented |
+| F7 | `requirements.txt` listed five unused libraries | low | Only PyYAML and Plotly remain |
+
 ## Results and reports
 
 Each successful or failed campaign is archived as one JSON file containing the
@@ -237,6 +254,8 @@ browser; it needs JavaScript).
   There is no forecast line: the data are random.
 - **Run log**: the key lines of the run's log file (everything except the
   per-reading DEBUG lines). Log times are UTC, like the report.
+- **Findings**: the issues found in the supplied code and how each was fixed
+  (the table above).
 
 The statistics are those listed in `analysis.statistical_metrics`, in amperes,
 with four significant digits. A CV above 100 % is flagged "high variation" for

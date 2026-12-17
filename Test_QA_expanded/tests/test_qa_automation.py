@@ -1049,6 +1049,18 @@ class ResultAndReportTests(unittest.TestCase):
             _report_data(report)["run"]["json_href"], f'../json/{run["run_id"]}.json'
         )
 
+    def test_report_lists_the_findings_in_the_supplied_code(self):
+        data = _report_data(render_run_report(_run_result(_count_mode_config())))
+        findings = data["findings"]
+        self.assertGreaterEqual(len(findings), 7)
+        for finding in findings:
+            self.assertEqual(
+                set(finding), {"id", "severity", "title", "where", "problem", "fix"}
+            )
+            self.assertIn(finding["severity"], ("high", "medium", "low"))
+            self.assertTrue(finding["problem"] and finding["fix"])
+        self.assertEqual(len({f["id"] for f in findings}), len(findings))
+
     def test_html_report_rejects_invalid_run_id(self):
         with self.assertRaisesRegex(ValueError, "valid run ID"):
             render_run_report({"run_id": "../history"})
