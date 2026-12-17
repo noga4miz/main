@@ -194,14 +194,14 @@ device settings, invalid ports, and invalid ranges are reported as errors.
 
 Each successful or failed campaign is archived as one JSON file containing the
 run ID, timestamps, configuration snapshot, and results for all three devices.
-The HTML dashboard is a single `latest.html` file that is replaced after every
-run:
+The HTML report is a single `latest.html` file that is replaced after every
+run (a scenario run writes `latest_scenario.html` instead):
 
 ```text
 results/
 ├── json/<run-id>.json
 ├── logs/<timestamp>_<run-id>.log
-└── html/latest.html
+└── html/latest.html   (plus plotly.min.js, shared by the reports)
 ```
 
 Every run also writes a log file, `results/logs/<timestamp>_<run-id>.log`
@@ -224,7 +224,7 @@ without a numeric reading contributes to the failed count but not to numeric
 statistics. Each device also records `sampling.stopped_early`, and in a
 scenario run an `expectation` with each check.
 
-The report is laid out like an Allure report: a sidebar with four pages, and
+The report is laid out like an Allure report: a sidebar with five pages, and
 the page draws itself from the run's data embedded in the file (open it in a
 browser; it needs JavaScript).
 
@@ -289,10 +289,7 @@ graph uses its own vertical scale because the ammeters produce different
 current ranges. Values are randomized emulator output and say nothing about
 physical accuracy.
 
-The report page is plain HTML (`lang="en"`), so a browser's built-in
-translation or a translation extension works on it; run IDs and commands are
-marked `translate="no"`. Text inside the graphs is drawn by Plotly and may
-not be translated.
+Text inside the graphs is drawn by Plotly and may not be translated.
 
 Plotly is optional for the report. If it is not installed, the report is
 generated with every table and a notice in place of the graphs.
@@ -339,7 +336,7 @@ The tests are split by topic in [`tests/`](tests/): `test_configuration.py`,
 ### Requirement-to-test coverage
 
 Every test is mapped to a requirement in `src/testing/suite_runner.py`, and the
-report's **Automated tests** section shows the mapping with each result. A test
+report's **Suites** page shows each test's requirement with its result. A test
 keeps the mapping complete: a new test without an entry fails.
 
 | What is checked | Test coverage | Success condition |
@@ -353,6 +350,7 @@ keeps the mapping complete: a new test without an entry fails.
 | Scenario runs | Fault placement (explicit and seeded random), file validation, every fault kind through the framework, expectations, no emulators started, separate report, kept out of real-run comparison | Each fault is recorded as the real client reports it; a run passes only if expectations are met |
 | Server misbehaviour | A test-only emulator subclass that closes the connection, sends text, sends an out-of-range number or stays silent | The real client reports each as its own error and the device keeps answering afterwards |
 | Logging | Log file content per level, per-run isolation, runner log name | Failures and run status are in the log |
+| Consistency ranking | CV per ammeter, ordering on the Overview page | Ammeters are ranked lowest CV first |
 | Report | Failures with reasons, configured columns and graphs, no-Plotly fallback, test results section, scenario report | The report states what happened |
 
 Most tests mock device communication so they are repeatable. A
