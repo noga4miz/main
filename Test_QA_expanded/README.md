@@ -174,23 +174,6 @@ into the comparison of real runs.
 Configuration is validated before use. Conflicting sampling modes, missing
 device settings, invalid ports, and invalid ranges are reported as errors.
 
-## Issues found in the supplied code
-
-The supplied emulator code could not produce a measurement as delivered. What
-was found and changed (the first commit of this folder is the untouched
-baseline, so `git diff` shows each change; the report lists the same table on
-its **Findings** page, from [`src/testing/findings.py`](src/testing/findings.py)):
-
-| # | Problem | Severity | Fix |
-|---|---------|----------|-----|
-| F1 | `main.py` used ports 5001-5003; the README and configuration use 5000-5002 | medium | Ports follow the README and are set only in `config.yaml` |
-| F2 | The commented-out requests sent partial commands to the wrong ports; the emulator needs the full command, otherwise it sends nothing ("No data received"). The Circutor command in the configuration also lacked `-current` | high | Full commands in the configuration, checked against the emulators at startup |
-| F3 | A fixed 5 s sleep for the servers to start | low | A ready event per emulator; a clear failure on timeout |
-| F4 | "Address already in use" on a second run | medium | `SO_REUSEADDR` |
-| F5 | The client had no timeout, printed instead of returning, and accepted any text | high | Timeout, float result, explicit errors for empty or non-numeric replies |
-| F6 | `run_test` was an empty stub; `config.yaml` was all commented out or `NULL` | high | Implemented |
-| F7 | `requirements.txt` listed five unused libraries | low | Only PyYAML and Plotly remain |
-
 ## Results and reports
 
 Each successful or failed campaign is archived as one JSON file containing the
@@ -254,8 +237,8 @@ browser; it needs JavaScript).
   There is no forecast line: the data are random.
 - **Run log**: the key lines of the run's log file (everything except the
   per-reading DEBUG lines). Log times are UTC, like the report.
-- **Findings**: the issues found in the supplied code and how each was fixed
-  (the table above).
+- **Findings**: the fixes to the supplied code (see "Fixes to the supplied code"
+  below), so a reader of the report sees what was changed.
 
 The statistics are those listed in `analysis.statistical_metrics`, in amperes,
 with four significant digits. A CV above 100 % is flagged "high variation" for
@@ -376,7 +359,10 @@ run ID or a unique prefix); a scenario run is written to `latest_scenario.html`.
 
 The assignment asks for errors in the supplied emulation code to be fixed and
 explained. These were found by comparing the supplied baseline with its own
-README and by running it. The emulator classes are otherwise unchanged:
+README and by running it. The emulator classes are otherwise unchanged. The
+first commit of this folder is the untouched baseline, so `git diff` shows each
+change, and the report lists the same fixes on its **Findings** page (from
+[`src/testing/findings.py`](src/testing/findings.py)):
 
 | Problem in the supplied code | Fix |
 | --- | --- |
@@ -418,8 +404,9 @@ in the code.
   measurements.
 - JSON is the POC archive: one file per run, with all three ammeters. A
   database is not justified for the current scope.
-- Plotly generates the three interactive graphs in one self-contained HTML
-  dashboard. The report does not load chart code from a network service.
+- Plotly generates the three interactive graphs. The report is one HTML file
+  that draws itself from the run data embedded in it; the chart code is a
+  local file (`plotly.min.js`) next to it, never loaded from a network service.
 - The emulator startup and client flow were aligned with the supplied emulator
   ports and commands. The client now reports invalid or empty measurement
   responses explicitly.
