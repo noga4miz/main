@@ -17,7 +17,7 @@ import yaml
 from Ammeters.Greenlee_Ammeter import GreenleeAmmeter
 from Ammeters.client import request_current_from_ammeter
 import main as ammeter_main
-from main import start_emulator_fleet, start_emulators
+from main import start_emulators
 from examples import report_tool, run_tests
 from src.testing.html_report import (
     _moving_average,
