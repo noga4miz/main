@@ -37,7 +37,7 @@ manual check.
 | R9 | Fix errors in supplied code and explain the fix (L119) | Done | README section "Fixes to the supplied code". |
 | R10 | Minimize external libraries (L120) | Done | PyYAML is required; Plotly is optional (graphs only) and the report works without it. |
 | R11 | Cross-platform compatibility (L121) | Done | 3.9-only annotations replaced; README states that only Python 3.14 was run. |
-| R12 | Clear, readable code (L122) | Done | `run_test` is long; acceptable for a POC. |
+| R12 | Clear, readable code (L122) | Done | `run_test` split into small methods per sampling mode. |
 | R13 | Sample test results as a deliverable (L115) | Done | Two real runs and their report are committed under `sample_results/`; `results/` stays git-ignored for everyday runs. |
 | R14 | README and brief design documentation (L114, L116) | Done | |
 | R15 | Clear, informative result reporting (L103) | Done | Real and simulated failures are separate and only real ones fail a device; one summary table; mean and standard-deviation band; run-comparison table. |

@@ -5,10 +5,11 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+from Ammeters.client import request_current_from_ammeter
+
 from ..utils.config import load_config
 from .fault_injection import FaultController, build_fault_plan
 from .faults import is_simulated
-from Ammeters.client import request_current_from_ammeter
 
 
 def calculate_statistics(measurements: List[float]) -> Dict[str, Any]:
@@ -193,42 +194,38 @@ class AmmeterTestFramework:
         result["error"] = {"type": "DeviceUnresponsive", "message": message}
         return True
 
-    def run_test(
-        self,
-        ammeter_type: str,
-        measurements_count: Optional[int] = None,
-    ) -> Dict[str, Any]:
-        if ammeter_type not in self.config["ammeters"]:
-            raise ValueError(f"Unsupported ammeter type: {ammeter_type}")
-
+    def _requested_count(
+        self, mode: str, measurements_count: Optional[int]
+    ) -> Optional[int]:
         sampling = self.config["testing"]["sampling"]
-        mode = sampling["mode"]
-        if mode == "count":
-            requested_count = (
-                measurements_count
-                if measurements_count is not None
-                else sampling["measurements_count"]
-            )
-            if (
-                isinstance(requested_count, bool)
-                or not isinstance(requested_count, int)
-                or requested_count < 2
-            ):
-                raise ValueError("measurements_count must be an integer of at least 2")
-        else:
+        if mode != "count":
             if measurements_count is not None:
                 raise ValueError(
                     "measurements_count override is only available in count mode"
                 )
-            requested_count = None
+            return None
+        requested_count = (
+            measurements_count
+            if measurements_count is not None
+            else sampling["measurements_count"]
+        )
+        if (
+            isinstance(requested_count, bool)
+            or not isinstance(requested_count, int)
+            or requested_count < 2
+        ):
+            raise ValueError("measurements_count must be an integer of at least 2")
+        return requested_count
 
-        settings = self.config["ammeters"][ammeter_type]
-        lower_bound, upper_bound = settings["current_range_a"]
-        result: Dict[str, Any] = {
+    def _empty_result(
+        self, ammeter_type: str, requested_count: Optional[int]
+    ) -> Dict[str, Any]:
+        sampling = self.config["testing"]["sampling"]
+        return {
             "ammeter_type": ammeter_type,
             "status": "passed",
             "sampling": {
-                "mode": mode,
+                "mode": sampling["mode"],
                 "requested_count": requested_count,
                 "total_duration_seconds": sampling["total_duration_seconds"],
                 "sampling_frequency_hz": sampling["sampling_frequency_hz"],
@@ -251,84 +248,58 @@ class AmmeterTestFramework:
             "error": None,
         }
 
-        self._log(
-            "info",
-            f"{ammeter_type}: sampling started "
-            f"(mode={mode}, port={settings['port']}, "
-            f"range={lower_bound}..{upper_bound} A)",
-        )
-        plan = self._fault_plan(ammeter_type, requested_count, sampling)
-        started = time.monotonic()
-        try:
-            if mode == "count":
-                frequency = sampling["sampling_frequency_hz"]
-                interval = 1.0 / frequency if frequency else 0.0
-                for index in range(requested_count):
-                    if interval:
-                        delay = started + index * interval - time.monotonic()
-                        if delay > 0:
-                            time.sleep(delay)
-                    self._collect_one(
-                        result,
-                        settings,
-                        started,
-                        lower_bound,
-                        upper_bound,
-                        ammeter_type,
-                        plan.get(len(result["measurements"]) + 1),
-                    )
-                    if self._device_unresponsive(result, ammeter_type):
-                        break
-            else:
-                duration = sampling["total_duration_seconds"]
-                frequency = sampling["sampling_frequency_hz"]
-                interval = 1.0 / frequency
-                deadline = started + duration
-                next_sample = started
-                while next_sample < deadline:
-                    delay = next_sample - time.monotonic()
-                    if delay > 0:
-                        time.sleep(delay)
-                    if time.monotonic() >= deadline:
-                        break
-                    self._collect_one(
-                        result,
-                        settings,
-                        started,
-                        lower_bound,
-                        upper_bound,
-                        ammeter_type,
-                        plan.get(len(result["measurements"]) + 1),
-                    )
-                    if self._device_unresponsive(result, ammeter_type):
-                        break
-                    next_sample += interval
-                    completed_at = time.monotonic()
-                    if next_sample < completed_at:
-                        missed_intervals = int(
-                            (completed_at - next_sample) // interval
-                        ) + 1
-                        next_sample += missed_intervals * interval
-                remaining = deadline - time.monotonic()
-                if remaining > 0:
-                    time.sleep(remaining)
-        except (OSError, ValueError) as exc:
-            result["status"] = "failed"
-            result["error"] = {
-                "type": type(exc).__name__,
-                "message": str(exc),
-            }
+    def _sample_count_mode(self, result, started, ammeter_type, requested_count, plan):
+        """Take `requested_count` readings, paced by the optional frequency."""
+        frequency = self.config["testing"]["sampling"]["sampling_frequency_hz"]
+        interval = 1.0 / frequency if frequency else 0.0
+        for index in range(requested_count):
+            if interval:
+                delay = started + index * interval - time.monotonic()
+                if delay > 0:
+                    time.sleep(delay)
+            self._collect_one(result, started, ammeter_type, plan)
+            if self._device_unresponsive(result, ammeter_type):
+                break
 
+    def _sample_duration_mode(self, result, started, ammeter_type, plan):
+        """Sample on an absolute schedule until the total duration has passed."""
+        sampling = self.config["testing"]["sampling"]
+        interval = 1.0 / sampling["sampling_frequency_hz"]
+        deadline = started + sampling["total_duration_seconds"]
+        next_sample = started
+        while next_sample < deadline:
+            delay = next_sample - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            if time.monotonic() >= deadline:
+                break
+            self._collect_one(result, started, ammeter_type, plan)
+            if self._device_unresponsive(result, ammeter_type):
+                break
+            next_sample += interval
+            completed_at = time.monotonic()
+            if next_sample < completed_at:
+                # A slow request missed some cycles: skip them, do not burst.
+                missed_intervals = int((completed_at - next_sample) // interval) + 1
+                next_sample += missed_intervals * interval
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(remaining)
+
+    def _record_error_simulation(
+        self, result: Dict[str, Any], plan: Dict[int, str]
+    ) -> None:
         simulation = self.config["testing"].get("error_simulation", {})
+        enabled = simulation.get("enabled", False)
         injected = [
             {"cycle": item["cycle"], "fault": item["injected_fault"]}
             for item in result["measurements"]
             if item.get("injected_fault")
         ]
         result["error_simulation"] = {
-            "enabled": simulation.get("enabled", False),
+            "enabled": enabled,
             "active": bool(plan),
-            "seed": self.fault_seed if simulation.get("enabled", False) else None,
+            "seed": self.fault_seed if enabled else None,
             "configured_failures_per_ammeter": simulation.get(
                 "failures_per_ammeter", 0
             ),
@@ -336,6 +307,8 @@ class AmmeterTestFramework:
             "injected": injected,
         }
 
+    @staticmethod
+    def _record_timing(result: Dict[str, Any], started: float) -> float:
         elapsed = time.monotonic() - started
         result["sampling"]["elapsed_seconds"] = elapsed
         sample_times = [
@@ -346,8 +319,9 @@ class AmmeterTestFramework:
             result["sampling"]["actual_sampling_frequency_hz"] = (
                 len(sample_times) - 1
             ) / span
+        return elapsed
 
-        finalize_result(result)
+    def _log_outcome(self, result: Dict[str, Any], ammeter_type: str, elapsed: float):
         counts = result["statistics"]
         self._log(
             "info" if result["status"] == "passed" else "error",
@@ -362,22 +336,62 @@ class AmmeterTestFramework:
             ),
         )
 
+    def run_test(
+        self,
+        ammeter_type: str,
+        measurements_count: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        if ammeter_type not in self.config["ammeters"]:
+            raise ValueError(f"Unsupported ammeter type: {ammeter_type}")
+
+        mode = self.config["testing"]["sampling"]["mode"]
+        requested_count = self._requested_count(mode, measurements_count)
+        result = self._empty_result(ammeter_type, requested_count)
+
+        settings = self.config["ammeters"][ammeter_type]
+        lower_bound, upper_bound = settings["current_range_a"]
+        self._log(
+            "info",
+            f"{ammeter_type}: sampling started "
+            f"(mode={mode}, port={settings['port']}, "
+            f"range={lower_bound}..{upper_bound} A)",
+        )
+        plan = self._fault_plan(
+            ammeter_type, requested_count, self.config["testing"]["sampling"]
+        )
+        started = time.monotonic()
+        try:
+            if mode == "count":
+                self._sample_count_mode(
+                    result, started, ammeter_type, requested_count, plan
+                )
+            else:
+                self._sample_duration_mode(result, started, ammeter_type, plan)
+        except (OSError, ValueError) as exc:
+            result["status"] = "failed"
+            result["error"] = {"type": type(exc).__name__, "message": str(exc)}
+
+        self._record_error_simulation(result, plan)
+        elapsed = self._record_timing(result, started)
+        finalize_result(result)
+        self._log_outcome(result, ammeter_type, elapsed)
         return result
 
     def _collect_one(
         self,
         result: Dict[str, Any],
-        settings: Dict[str, Any],
         started: float,
-        lower_bound: float,
-        upper_bound: float,
-        ammeter_type: str = "",
-        fault: Optional[str] = None,
+        ammeter_type: str,
+        plan: Dict[int, str],
     ) -> None:
+        """Request one reading, applying the planned fault for this cycle."""
+        settings = self.config["ammeters"][ammeter_type]
+        lower_bound, upper_bound = settings["current_range_a"]
         current = None
         error = None
         timeout = self.config["testing"].get("request_timeout_seconds", 5.0)
         cycle = len(result["measurements"]) + 1
+        fault = plan.get(cycle)
         if fault:
             self._log("info", f"{ammeter_type} cycle {cycle}: injecting fault {fault}")
             self.fault_controller.apply(ammeter_type, fault)

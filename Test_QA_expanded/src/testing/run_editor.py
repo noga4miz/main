@@ -6,16 +6,12 @@ rules the framework uses.
 """
 import copy
 import math
-from datetime import datetime, timezone
 from typing import Any, Dict, List, Sequence
 from uuid import uuid4
 
+from ..utils.Utils import utc_now
 from .faults import fault_outcome, range_error
 from .test_framework import finalize_result
-
-
-def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def _split(spec: str, label: str) -> List[str]:
@@ -124,7 +120,7 @@ def mutate_run(
         and (not isinstance(suite, dict) or suite.get("status") == "passed")
         else "failed"
     )
-    now = _utc_now()
+    now = utc_now()
     edited.update(
         run_id=str(uuid4()),
         started_at=now,

@@ -1,4 +1,5 @@
 import logging
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Union
@@ -42,6 +43,7 @@ class TestLogger:
         logger.setLevel(logging.DEBUG)
         logger.propagate = False
         formatter = logging.Formatter(LOG_FORMAT)
+        formatter.converter = time.gmtime  # same clock (UTC) as the report
 
         file_handler = logging.FileHandler(self.log_path, encoding="utf-8")
         file_handler.setLevel(logging.DEBUG)

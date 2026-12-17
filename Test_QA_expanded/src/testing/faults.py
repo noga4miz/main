@@ -5,10 +5,6 @@ same real problem, so an edited archive looks like a genuine failing run.
 """
 from typing import Any, Dict, Optional, Tuple
 
-# Legacy marker from older archives, where a valid reading was relabelled as
-# failed after sampling. New runs inject real faults (see `injected_fault`).
-SIMULATED_FAILURE = "SimulatedMeasurementFailure"
-
 FAULT_KINDS = {
     "connection_error": "the device is switched off (connection refused)",
     "timeout": "the device does not answer in time",
@@ -20,12 +16,7 @@ FAULT_KINDS = {
 
 def is_simulated(measurement: Any) -> bool:
     """True if a reading's failure was injected on purpose, not a real fault."""
-    if not isinstance(measurement, dict):
-        return False
-    error = measurement.get("error")
-    return bool(measurement.get("injected_fault")) or (
-        isinstance(error, dict) and error.get("type") == SIMULATED_FAILURE
-    )
+    return isinstance(measurement, dict) and bool(measurement.get("injected_fault"))
 
 
 def fault_outcome(

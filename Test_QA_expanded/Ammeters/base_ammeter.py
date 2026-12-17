@@ -1,10 +1,10 @@
+import random
 import socket
 import threading
 import time
-import random
+from abc import ABC, abstractmethod
 from threading import Event
 from typing import Optional
-from abc import ABC, abstractmethod
 
 NotImplementedErrorMsg = "Subclasses must implement this property."
 

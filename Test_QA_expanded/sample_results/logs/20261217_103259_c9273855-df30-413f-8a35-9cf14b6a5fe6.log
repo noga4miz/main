@@ -1,0 +1,171 @@
+2026-12-17 08:32:59,495 INFO    Run c9273855-df30-413f-8a35-9cf14b6a5fe6 started; config=config/sample_run.yaml
+2026-12-17 08:33:02,032 INFO    Unit tests: 70 passed, 0 failed, 0 skipped
+2026-12-17 08:33:02,033 INFO    greenlee: sampling started (mode=count, port=5000, range=0.01..100.0 A)
+2026-12-17 08:33:02,033 INFO    greenlee: fault plan {6: 'empty_response', 14: 'invalid_response', 19: 'invalid_response'} (seed 2554176013)
+2026-12-17 08:33:02,033 DEBUG   greenlee cycle 1: 0.0726669015137506 A passed
+2026-12-17 08:33:02,083 DEBUG   greenlee cycle 2: 0.2310224041391476 A passed
+2026-12-17 08:33:02,134 DEBUG   greenlee cycle 3: 0.12788845077212496 A passed
+2026-12-17 08:33:02,184 DEBUG   greenlee cycle 4: 0.1322532294700048 A passed
+2026-12-17 08:33:02,234 DEBUG   greenlee cycle 5: 0.13193089844353154 A passed
+2026-12-17 08:33:02,283 INFO    greenlee cycle 6: injecting fault empty_response
+2026-12-17 08:33:02,284 WARNING greenlee cycle 6 failed: ConnectionError: Ammeter on port 5000 returned no data
+2026-12-17 08:33:02,334 DEBUG   greenlee cycle 7: 0.14000520924021848 A passed
+2026-12-17 08:33:02,384 DEBUG   greenlee cycle 8: 0.21584417660924488 A passed
+2026-12-17 08:33:02,434 DEBUG   greenlee cycle 9: 0.04468495609495369 A passed
+2026-12-17 08:33:02,484 DEBUG   greenlee cycle 10: 0.04289497567015023 A passed
+2026-12-17 08:33:02,534 DEBUG   greenlee cycle 11: 0.7421092987564623 A passed
+2026-12-17 08:33:02,584 DEBUG   greenlee cycle 12: 1.436452307893526 A passed
+2026-12-17 08:33:02,634 DEBUG   greenlee cycle 13: 0.17413561273123573 A passed
+2026-12-17 08:33:02,683 INFO    greenlee cycle 14: injecting fault invalid_response
+2026-12-17 08:33:02,685 WARNING greenlee cycle 14 failed: ValueError: Ammeter on port 5000 returned an invalid measurement: b'ERROR: simulated device fault'
+2026-12-17 08:33:02,735 DEBUG   greenlee cycle 15: 2.6708179890046835 A passed
+2026-12-17 08:33:02,786 DEBUG   greenlee cycle 16: 0.08031026502332336 A passed
+2026-12-17 08:33:02,834 DEBUG   greenlee cycle 17: 0.03388925196911078 A passed
+2026-12-17 08:33:02,884 DEBUG   greenlee cycle 18: 0.03962198780843752 A passed
+2026-12-17 08:33:02,933 INFO    greenlee cycle 19: injecting fault invalid_response
+2026-12-17 08:33:02,936 WARNING greenlee cycle 19 failed: ValueError: Ammeter on port 5000 returned an invalid measurement: b'ERROR: simulated device fault'
+2026-12-17 08:33:02,983 DEBUG   greenlee cycle 20: 0.32958421179155095 A passed
+2026-12-17 08:33:03,034 DEBUG   greenlee cycle 21: 0.07813891766781367 A passed
+2026-12-17 08:33:03,084 DEBUG   greenlee cycle 22: 0.06356454861044825 A passed
+2026-12-17 08:33:03,134 DEBUG   greenlee cycle 23: 0.20136592860971045 A passed
+2026-12-17 08:33:03,185 DEBUG   greenlee cycle 24: 0.17492446071671044 A passed
+2026-12-17 08:33:03,235 DEBUG   greenlee cycle 25: 0.09535547698601145 A passed
+2026-12-17 08:33:03,284 DEBUG   greenlee cycle 26: 0.13331089759193407 A passed
+2026-12-17 08:33:03,334 DEBUG   greenlee cycle 27: 0.17727151765762184 A passed
+2026-12-17 08:33:03,384 DEBUG   greenlee cycle 28: 0.09483718038494811 A passed
+2026-12-17 08:33:03,435 DEBUG   greenlee cycle 29: 0.03716075158350374 A passed
+2026-12-17 08:33:03,484 DEBUG   greenlee cycle 30: 0.04236237951683587 A passed
+2026-12-17 08:33:03,535 DEBUG   greenlee cycle 31: 0.11596895659420475 A passed
+2026-12-17 08:33:03,585 DEBUG   greenlee cycle 32: 0.053268099172831505 A passed
+2026-12-17 08:33:03,634 DEBUG   greenlee cycle 33: 0.04289334954321341 A passed
+2026-12-17 08:33:03,684 DEBUG   greenlee cycle 34: 0.1499376997964471 A passed
+2026-12-17 08:33:03,734 DEBUG   greenlee cycle 35: 0.10811053419799768 A passed
+2026-12-17 08:33:03,784 DEBUG   greenlee cycle 36: 0.27178870752219886 A passed
+2026-12-17 08:33:03,834 DEBUG   greenlee cycle 37: 0.11361990722553066 A passed
+2026-12-17 08:33:03,885 DEBUG   greenlee cycle 38: 0.01980954496853673 A passed
+2026-12-17 08:33:03,935 DEBUG   greenlee cycle 39: 0.27904575928023656 A passed
+2026-12-17 08:33:03,985 DEBUG   greenlee cycle 40: 0.05239149486690366 A passed
+2026-12-17 08:33:04,034 DEBUG   greenlee cycle 41: 0.09056801073251533 A passed
+2026-12-17 08:33:04,083 DEBUG   greenlee cycle 42: 0.19290823095996157 A passed
+2026-12-17 08:33:04,135 DEBUG   greenlee cycle 43: 0.17854957722469017 A passed
+2026-12-17 08:33:04,184 DEBUG   greenlee cycle 44: 0.32548865920242026 A passed
+2026-12-17 08:33:04,235 DEBUG   greenlee cycle 45: 0.0493572076196253 A passed
+2026-12-17 08:33:04,284 DEBUG   greenlee cycle 46: 0.7580358938425358 A passed
+2026-12-17 08:33:04,334 DEBUG   greenlee cycle 47: 0.09661142296401684 A passed
+2026-12-17 08:33:04,385 DEBUG   greenlee cycle 48: 0.055054854817391675 A passed
+2026-12-17 08:33:04,435 DEBUG   greenlee cycle 49: 0.038806212943026934 A passed
+2026-12-17 08:33:04,484 DEBUG   greenlee cycle 50: 0.015636534267416617 A passed
+2026-12-17 08:33:04,485 INFO    greenlee: passed - 50 attempts, 47 passed, 3 failed in 2.452 s
+2026-12-17 08:33:04,485 INFO    entes: sampling started (mode=count, port=5001, range=5.0..200.0 A)
+2026-12-17 08:33:04,485 INFO    entes: fault plan {29: 'invalid_response', 39: 'invalid_response', 46: 'connection_error'} (seed 2554176013)
+2026-12-17 08:33:04,486 DEBUG   entes cycle 1: 61.11265454665252 A passed
+2026-12-17 08:33:04,538 DEBUG   entes cycle 2: 34.61052795301485 A passed
+2026-12-17 08:33:04,587 DEBUG   entes cycle 3: 19.205077790841152 A passed
+2026-12-17 08:33:04,637 DEBUG   entes cycle 4: 63.24997698161036 A passed
+2026-12-17 08:33:04,687 DEBUG   entes cycle 5: 72.8609154050474 A passed
+2026-12-17 08:33:04,737 DEBUG   entes cycle 6: 29.206893658865493 A passed
+2026-12-17 08:33:04,787 DEBUG   entes cycle 7: 27.197782776961642 A passed
+2026-12-17 08:33:04,837 DEBUG   entes cycle 8: 115.54226239150748 A passed
+2026-12-17 08:33:04,887 DEBUG   entes cycle 9: 45.052632330231454 A passed
+2026-12-17 08:33:04,938 DEBUG   entes cycle 10: 142.74632495760332 A passed
+2026-12-17 08:33:04,987 DEBUG   entes cycle 11: 124.24944816610216 A passed
+2026-12-17 08:33:05,037 DEBUG   entes cycle 12: 28.17308562681735 A passed
+2026-12-17 08:33:05,087 DEBUG   entes cycle 13: 40.69519807680839 A passed
+2026-12-17 08:33:05,137 DEBUG   entes cycle 14: 139.88894796115093 A passed
+2026-12-17 08:33:05,187 DEBUG   entes cycle 15: 98.95124098029287 A passed
+2026-12-17 08:33:05,240 DEBUG   entes cycle 16: 53.20401659879815 A passed
+2026-12-17 08:33:05,287 DEBUG   entes cycle 17: 10.86876688091006 A passed
+2026-12-17 08:33:05,337 DEBUG   entes cycle 18: 56.442215550911676 A passed
+2026-12-17 08:33:05,387 DEBUG   entes cycle 19: 125.08662791307424 A passed
+2026-12-17 08:33:05,437 DEBUG   entes cycle 20: 41.42697982546593 A passed
+2026-12-17 08:33:05,487 DEBUG   entes cycle 21: 116.29788630034126 A passed
+2026-12-17 08:33:05,538 DEBUG   entes cycle 22: 98.97400099376331 A passed
+2026-12-17 08:33:05,587 DEBUG   entes cycle 23: 96.42624062227532 A passed
+2026-12-17 08:33:05,637 DEBUG   entes cycle 24: 49.21028973639618 A passed
+2026-12-17 08:33:05,687 DEBUG   entes cycle 25: 21.19913675269593 A passed
+2026-12-17 08:33:05,737 DEBUG   entes cycle 26: 69.13678144997475 A passed
+2026-12-17 08:33:05,787 DEBUG   entes cycle 27: 20.359823449568697 A passed
+2026-12-17 08:33:05,838 DEBUG   entes cycle 28: 25.873069790066765 A passed
+2026-12-17 08:33:05,886 INFO    entes cycle 29: injecting fault invalid_response
+2026-12-17 08:33:05,887 WARNING entes cycle 29 failed: ValueError: Ammeter on port 5001 returned an invalid measurement: b'ERROR: simulated device fault'
+2026-12-17 08:33:05,937 DEBUG   entes cycle 30: 45.03679201473078 A passed
+2026-12-17 08:33:05,988 DEBUG   entes cycle 31: 143.03542466938535 A passed
+2026-12-17 08:33:06,038 DEBUG   entes cycle 32: 24.14444975284425 A passed
+2026-12-17 08:33:06,087 DEBUG   entes cycle 33: 32.59922004326404 A passed
+2026-12-17 08:33:06,136 DEBUG   entes cycle 34: 106.45036722948304 A passed
+2026-12-17 08:33:06,187 DEBUG   entes cycle 35: 51.1205643737005 A passed
+2026-12-17 08:33:06,238 DEBUG   entes cycle 36: 46.61154298043138 A passed
+2026-12-17 08:33:06,288 DEBUG   entes cycle 37: 137.27129607222108 A passed
+2026-12-17 08:33:06,337 DEBUG   entes cycle 38: 16.258363263097074 A passed
+2026-12-17 08:33:06,386 INFO    entes cycle 39: injecting fault invalid_response
+2026-12-17 08:33:06,388 WARNING entes cycle 39 failed: ValueError: Ammeter on port 5001 returned an invalid measurement: b'ERROR: simulated device fault'
+2026-12-17 08:33:06,437 DEBUG   entes cycle 40: 25.138266465351006 A passed
+2026-12-17 08:33:06,487 DEBUG   entes cycle 41: 107.80948067271308 A passed
+2026-12-17 08:33:06,538 DEBUG   entes cycle 42: 49.80355171609296 A passed
+2026-12-17 08:33:06,587 DEBUG   entes cycle 43: 122.02382149741804 A passed
+2026-12-17 08:33:06,637 DEBUG   entes cycle 44: 25.473712599919835 A passed
+2026-12-17 08:33:06,688 DEBUG   entes cycle 45: 83.27625022021016 A passed
+2026-12-17 08:33:06,736 INFO    entes cycle 46: injecting fault connection_error
+2026-12-17 08:33:06,740 WARNING entes cycle 46 failed: ConnectionRefusedError: [Errno 111] Connection refused
+2026-12-17 08:33:06,788 DEBUG   entes cycle 47: 89.26218716425272 A passed
+2026-12-17 08:33:06,839 DEBUG   entes cycle 48: 16.456906200352257 A passed
+2026-12-17 08:33:06,887 DEBUG   entes cycle 49: 46.25356039224041 A passed
+2026-12-17 08:33:06,936 DEBUG   entes cycle 50: 52.11655217895761 A passed
+2026-12-17 08:33:06,937 INFO    entes: passed - 50 attempts, 47 passed, 3 failed in 2.451 s
+2026-12-17 08:33:06,937 INFO    circutor: sampling started (mode=count, port=5002, range=0.001..0.1 A)
+2026-12-17 08:33:06,937 INFO    circutor: fault plan {22: 'empty_response', 35: 'empty_response', 50: 'empty_response'} (seed 2554176013)
+2026-12-17 08:33:06,937 DEBUG   circutor cycle 1: 0.039400700596687536 A passed
+2026-12-17 08:33:06,988 DEBUG   circutor cycle 2: 0.015456386163466852 A passed
+2026-12-17 08:33:07,039 DEBUG   circutor cycle 3: 0.011592909628494632 A passed
+2026-12-17 08:33:07,089 DEBUG   circutor cycle 4: 0.025471892009288056 A passed
+2026-12-17 08:33:07,138 DEBUG   circutor cycle 5: 0.014199767948554662 A passed
+2026-12-17 08:33:07,190 DEBUG   circutor cycle 6: 0.05274816878311919 A passed
+2026-12-17 08:33:07,238 DEBUG   circutor cycle 7: 0.022544417449335122 A passed
+2026-12-17 08:33:07,289 DEBUG   circutor cycle 8: 0.038164319377054286 A passed
+2026-12-17 08:33:07,339 DEBUG   circutor cycle 9: 0.03881519949618022 A passed
+2026-12-17 08:33:07,389 DEBUG   circutor cycle 10: 0.0160772626204739 A passed
+2026-12-17 08:33:07,439 DEBUG   circutor cycle 11: 0.01148315210608322 A passed
+2026-12-17 08:33:07,488 DEBUG   circutor cycle 12: 0.011232537036242461 A passed
+2026-12-17 08:33:07,539 DEBUG   circutor cycle 13: 0.04512813914204753 A passed
+2026-12-17 08:33:07,590 DEBUG   circutor cycle 14: 0.01076773649212324 A passed
+2026-12-17 08:33:07,639 DEBUG   circutor cycle 15: 0.020022812152433143 A passed
+2026-12-17 08:33:07,689 DEBUG   circutor cycle 16: 0.04966154002020586 A passed
+2026-12-17 08:33:07,739 DEBUG   circutor cycle 17: 0.016853193105739576 A passed
+2026-12-17 08:33:07,789 DEBUG   circutor cycle 18: 0.030827722419113773 A passed
+2026-12-17 08:33:07,839 DEBUG   circutor cycle 19: 0.033030195095736674 A passed
+2026-12-17 08:33:07,889 DEBUG   circutor cycle 20: 0.046552346039215 A passed
+2026-12-17 08:33:07,938 DEBUG   circutor cycle 21: 0.0065732359563969315 A passed
+2026-12-17 08:33:07,987 INFO    circutor cycle 22: injecting fault empty_response
+2026-12-17 08:33:07,988 WARNING circutor cycle 22 failed: ConnectionError: Ammeter on port 5002 returned no data
+2026-12-17 08:33:08,038 DEBUG   circutor cycle 23: 0.03757866552713616 A passed
+2026-12-17 08:33:08,088 DEBUG   circutor cycle 24: 0.008343537345602451 A passed
+2026-12-17 08:33:08,139 DEBUG   circutor cycle 25: 0.01919332664480132 A passed
+2026-12-17 08:33:08,188 DEBUG   circutor cycle 26: 0.0383585494813347 A passed
+2026-12-17 08:33:08,238 DEBUG   circutor cycle 27: 0.05454849023011872 A passed
+2026-12-17 08:33:08,290 DEBUG   circutor cycle 28: 0.04993404727242885 A passed
+2026-12-17 08:33:08,339 DEBUG   circutor cycle 29: 0.019317786572849768 A passed
+2026-12-17 08:33:08,389 DEBUG   circutor cycle 30: 0.038256456640412384 A passed
+2026-12-17 08:33:08,439 DEBUG   circutor cycle 31: 0.03874165450530784 A passed
+2026-12-17 08:33:08,488 DEBUG   circutor cycle 32: 0.04490110952231731 A passed
+2026-12-17 08:33:08,538 DEBUG   circutor cycle 33: 0.024752482602471825 A passed
+2026-12-17 08:33:08,589 DEBUG   circutor cycle 34: 0.02924511656717765 A passed
+2026-12-17 08:33:08,638 INFO    circutor cycle 35: injecting fault empty_response
+2026-12-17 08:33:08,639 WARNING circutor cycle 35 failed: ConnectionError: Ammeter on port 5002 returned no data
+2026-12-17 08:33:08,690 DEBUG   circutor cycle 36: 0.027294554615034695 A passed
+2026-12-17 08:33:08,740 DEBUG   circutor cycle 37: 0.006726233325822 A passed
+2026-12-17 08:33:08,789 DEBUG   circutor cycle 38: 0.04785144671991164 A passed
+2026-12-17 08:33:08,840 DEBUG   circutor cycle 39: 0.05791246423308925 A passed
+2026-12-17 08:33:08,890 DEBUG   circutor cycle 40: 0.03582141984883182 A passed
+2026-12-17 08:33:08,939 DEBUG   circutor cycle 41: 0.014803120357228989 A passed
+2026-12-17 08:33:08,988 DEBUG   circutor cycle 42: 0.02914595156991573 A passed
+2026-12-17 08:33:09,039 DEBUG   circutor cycle 43: 0.045883750223789196 A passed
+2026-12-17 08:33:09,090 DEBUG   circutor cycle 44: 0.014248657353887214 A passed
+2026-12-17 08:33:09,139 DEBUG   circutor cycle 45: 0.034030384937478314 A passed
+2026-12-17 08:33:09,190 DEBUG   circutor cycle 46: 0.01986428526198912 A passed
+2026-12-17 08:33:09,239 DEBUG   circutor cycle 47: 0.018024829383746756 A passed
+2026-12-17 08:33:09,289 DEBUG   circutor cycle 48: 0.014085535405615428 A passed
+2026-12-17 08:33:09,340 DEBUG   circutor cycle 49: 0.03279149818609279 A passed
+2026-12-17 08:33:09,388 INFO    circutor cycle 50: injecting fault empty_response
+2026-12-17 08:33:09,390 WARNING circutor cycle 50 failed: ConnectionError: Ammeter on port 5002 returned no data
+2026-12-17 08:33:09,403 INFO    circutor: passed - 50 attempts, 47 passed, 3 failed in 2.465 s
+2026-12-17 08:33:09,403 INFO    Run c9273855-df30-413f-8a35-9cf14b6a5fe6 finished: passed

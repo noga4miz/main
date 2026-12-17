@@ -8,8 +8,6 @@ from uuid import UUID
 from ..utils.config import PROJECT_ROOT
 
 
-
-
 def _json_directory(output_directory: Union[str, Path]) -> Path:
     directory = Path(output_directory)
     if not directory.is_absolute():

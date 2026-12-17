@@ -198,18 +198,13 @@ def validate_config(config: Dict[str, Any]) -> None:
             + ", ".join(sorted(unknown_metrics))
         )
 
+    if not isinstance(analysis.get("translation_widget", False), bool):
+        raise ValueError("analysis.translation_widget must be a boolean")
     visualization = _require_mapping(
         analysis.get("visualization"), "analysis.visualization"
     )
     if not isinstance(visualization.get("enabled"), bool):
         raise ValueError("analysis.visualization.enabled must be a boolean")
-    plot_types = visualization.get("plot_types")
-    if not isinstance(plot_types, list):
-        raise ValueError("analysis.visualization.plot_types must be a list")
-    if visualization["enabled"] and "measurements_by_sample" not in plot_types:
-        raise ValueError(
-            "Enabled visualization must include 'measurements_by_sample'"
-        )
     history_runs = visualization.get("history_runs_to_compare")
     if (
         isinstance(history_runs, bool)

@@ -1,5 +1,4 @@
 import argparse
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 from uuid import uuid4
@@ -10,11 +9,8 @@ from src.testing.html_report import generate_report
 from src.testing.result_store import save_run
 from src.testing.suite_runner import run_suite
 from src.testing.test_framework import AmmeterTestFramework
+from src.utils.Utils import utc_now
 from src.utils.logger import TestLogger
-
-
-def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def main(
@@ -57,7 +53,7 @@ def _run(
             if test["status"] == "failed":
                 print(f"  FAILED {test['id']}")
                 logger.error(f"Unit test failed: {test['id']}")
-    started_at = _utc_now()
+    started_at = utc_now()
     results = {}
     startup_error = None
 
@@ -127,7 +123,7 @@ def _run(
         "schema_version": 4,
         "run_id": run_id,
         "started_at": started_at,
-        "finished_at": _utc_now(),
+        "finished_at": utc_now(),
         "status": (
             "passed"
             if startup_error is None
@@ -141,6 +137,7 @@ def _run(
         "log_file": logger.log_path.name,
         "error": startup_error,
     }
+    logger.info(f"Run {run_id} finished: {run_result['status']}")
     result_path = save_run(
         run_result,
         framework.config["result_management"]["output_directory"],
@@ -149,7 +146,6 @@ def _run(
         run_result,
         framework.config["result_management"]["output_directory"],
     )
-    logger.info(f"Run {run_id} finished: {run_result['status']}")
     print(f"Log file: {logger.log_path}")
     print(f"Run ID: {run_id}")
     print(f"JSON results: {result_path}")

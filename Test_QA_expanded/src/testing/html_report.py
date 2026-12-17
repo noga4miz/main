@@ -12,8 +12,10 @@ except ImportError:  # pragma: no cover - exercised by patching `go`
     go = None
     get_plotlyjs = None
 
-from .result_store import PROJECT_ROOT, list_runs
+from ..utils.config import PROJECT_ROOT
+from ..utils.logger import logs_directory
 from .faults import is_simulated
+from .result_store import list_runs
 from .test_framework import outcome_statistics
 
 
@@ -96,8 +98,8 @@ def _error_simulation_description(run_result: Dict[str, Any]) -> str:
     if not simulation.get("enabled", False):
         return "Disabled"
     description = (
-        f"Enabled: {_outcome_counts(run_result)['simulated']} faults injected "
-        "into the emulators in this run"
+        f"Enabled: {_outcome_counts(run_result)['simulated']} simulated faults "
+        "injected into the emulators in this run"
     )
     failure_count = simulation.get("failures_per_ammeter")
     if isinstance(failure_count, int) and not isinstance(failure_count, bool):
@@ -131,9 +133,7 @@ def _charts_enabled(run_result: Dict[str, Any]) -> bool:
     )
     if not isinstance(visualization, dict):
         return True
-    return bool(visualization.get("enabled", True)) and (
-        "measurements_by_sample" in visualization.get("plot_types", [])
-    )
+    return bool(visualization.get("enabled", True))
 
 
 def _metric_headers(metrics: Sequence[str], unit: str = "") -> str:
@@ -255,9 +255,15 @@ def _moving_average(records: Sequence[Dict[str, Any]]) -> Dict[str, List[float]]
     return {"x": xs, "y": ys}
 
 
+def _format_time(value: Any) -> str:
+    """Show an ISO-8601 UTC timestamp as `2026-12-17 09:16:51`."""
+    if not isinstance(value, str) or not value:
+        return "N/A"
+    return value.replace("T", " ").split(".")[0].rstrip("Z")
+
+
 def _run_label(run: Dict[str, Any]) -> str:
-    started_at = str(run.get("started_at", "Unknown date")).replace("T", " ")
-    started_at = started_at.split(".")[0].rstrip("Z")
+    started_at = _format_time(run.get("started_at", "Unknown date"))
     return f"{started_at} | {_run_id(run)[:8]}"
 
 
@@ -358,7 +364,7 @@ def _measurement_chart(
     labels = {
         "passed": "Passed",
         "failed": "Failed (real)",
-        "simulated": "Failed (injected)",
+        "simulated": "Failed (simulated)",
     }
     symbols = {"passed": "circle", "failed": "x", "simulated": "diamond-x"}
     for kind in ("passed", "failed", "simulated"):
@@ -423,7 +429,8 @@ def _measurement_chart(
         include_plotlyjs=False,
         config={"responsive": True, "displaylogo": False},
     )
-    return f'<figure class="chart-figure">{figure_html}</figure>'
+    # Plotly draws its own text; machine translation would break the layout.
+    return f'<figure class="chart-figure" translate="no">{figure_html}</figure>'
 
 
 def _statistics_cells(summary: Dict[str, Any], metrics: Sequence[str]) -> str:
@@ -460,7 +467,7 @@ def _run_comparison_table(
     return (
         "<h3>Run comparison (A)</h3>"
         '<div class="table-wrap"><table><thead><tr><th>Run</th>'
-        "<th>Attempts</th><th>Passed</th><th>Failed</th><th>Injected</th>"
+        "<th>Attempts</th><th>Passed</th><th>Failed</th><th>Simulated</th>"
         + _metric_headers(metrics)
         + "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
     )
@@ -470,7 +477,7 @@ def _failure_details(records: Sequence[Dict[str, Any]]) -> str:
     failures = [record for record in records if record["status"] == "failed"]
     if not failures:
         return ""
-    labels = {"failed": "Real failure", "simulated": "Injected"}
+    labels = {"failed": "Real failure", "simulated": "Simulated"}
     rows = []
     for record in failures:
         error = record.get("error")
@@ -523,6 +530,40 @@ def _log_note(run_result: Dict[str, Any]) -> str:
     return (
         '&middot; <strong>Log:</strong> '
         f'<code translate="no">logs/{escape(str(name))}</code>'
+    )
+
+
+LOG_HIDDEN_LEVEL = " DEBUG "
+
+
+def _read_log(output_directory: Union[str, Path], run_result: Dict[str, Any]) -> str:
+    name = run_result.get("log_file")
+    if not isinstance(name, str) or not name:
+        return ""
+    path = logs_directory(output_directory) / Path(name).name
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def _log_section(log_text: Optional[str]) -> str:
+    """Run log without the per-reading DEBUG lines."""
+    if not log_text:
+        return ""
+    lines = [
+        line for line in log_text.splitlines() if LOG_HIDDEN_LEVEL not in line[:40]
+    ]
+    problems = sum(" WARNING " in line[:40] or " ERROR " in line[:40] for line in lines)
+    return (
+        "<section><h2>Run log</h2>"
+        '<p class="muted">Key events of this run: tests, fault plan, every failed '
+        "reading with its reason, and the result per device. Per-reading DEBUG "
+        "lines stay in the log file.</p>"
+        f"<details><summary>Show log ({len(lines)} lines, {problems} warnings "
+        "or errors)</summary>"
+        f'<pre class="log" translate="no">{escape(chr(10).join(lines))}</pre>'
+        "</details></section>"
     )
 
 
@@ -597,6 +638,7 @@ def _test_suite_section(run_result: Dict[str, Any]) -> str:
 def render_run_report(
     run_result: Dict[str, Any],
     comparison_runs: Optional[Sequence[Dict[str, Any]]] = None,
+    log_text: Optional[str] = None,
 ) -> str:
     run_id = _run_id(run_result)
     comparison_by_id = {_run_id(run): run for run in comparison_runs or []}
@@ -678,7 +720,7 @@ def render_run_report(
     summary_table = (
         '<div class="table-wrap"><table><thead><tr><th>Device</th>'
         "<th>Status</th><th>Attempts</th><th>Passed</th><th>Failed</th>"
-        "<th>Injected</th>"
+        "<th>Simulated</th>"
         + _metric_headers(metrics, "A")
         + "</tr></thead><tbody>" + "".join(summary_rows) + "</tbody></table></div>"
     )
@@ -691,6 +733,13 @@ def render_run_report(
         else ""
     )
     overall = escape(str(run_result.get("status", "unknown")).lower())
+    tests_card = _tests_card(run_result)
+    tests_group = (
+        "<div><h3>Automated tests</h3>"
+        f'<div class="headline-counts">{tests_card}</div></div>'
+        if tests_card
+        else ""
+    )
     graph_help = (
         f"""
           <section>
@@ -724,28 +773,45 @@ def render_run_report(
         f"Ammeter run {run_id}",
         f"""
         <header>
+          {_translation_widget(run_result)}
           <p class="eyebrow">Ammeter measurement report</p>
           <h1>Latest run</h1>
           <p><span class="status {overall}">{overall.title()}</span>
             <span class="muted">A device fails only on real problems:
             invalid replies, out-of-range values, connection errors.
-            Faults injected on purpose never fail a device.</span></p>
-          <div class="headline-counts">
-            <article><span>Readings passed</span>
-              <strong class="pass-number">{counts['passed']}</strong></article>
-            <article><span>Real failures</span>
-              <strong class="fail-number">{counts['failed']}</strong></article>
-            <article><span>Injected faults</span>
-              <strong class="sim-number">{counts['simulated']}</strong></article>
-            <article><span>Devices passed</span>
-              <strong class="pass-number">{device_counts['passed']}</strong></article>
-            <article><span>Devices failed</span>
-              <strong class="fail-number">{device_counts['failed']}</strong></article>
-            {_tests_card(run_result)}
+            Simulated faults (caused on purpose by the automation) never fail a device.</span></p>
+          <div class="count-groups">
+            <div>
+              <h3>Real device results</h3>
+              <div class="headline-counts">
+                <article><span>Readings passed</span>
+                  <strong class="pass-number">{counts['passed']}</strong></article>
+                <article><span>Real failures</span>
+                  <strong class="fail-number">{counts['failed']}</strong></article>
+                <article><span>Devices passed</span>
+                  <strong class="pass-number">{device_counts['passed']}</strong></article>
+                <article><span>Devices failed</span>
+                  <strong class="fail-number">{device_counts['failed']}</strong></article>
+              </div>
+            </div>
+            <div>
+              <h3>Simulated by the automation</h3>
+              <div class="headline-counts">
+                <article><span>Simulated faults</span>
+                  <strong class="sim-number">{counts['simulated']}</strong></article>
+              </div>
+            </div>
+            {tests_group}
           </div>
+          <p class="muted"><strong>Real</strong> readings are what the device
+            did on its own. <strong>Simulated</strong> faults are cycles where
+            the automation deliberately broke the emulator (switched it off,
+            no reply, bad reply, out-of-range value) to test error handling.
+            They are not device defects and are never counted against a
+            device.</p>
           <p><strong>Run ID:</strong> <code translate="no">{escape(run_id)}</code>
             &middot; <strong>Started (UTC):</strong>
-            {escape(str(run_result.get('started_at', 'N/A')))}
+            {escape(_format_time(run_result.get('started_at')))}
             {_log_note(run_result)}</p>
           {_derived_note(run_result)}
           <p><strong>Sampling plan:</strong>
@@ -766,9 +832,33 @@ def render_run_report(
           {graph_help}
           {''.join(detail_sections)}
           {_test_suite_section(run_result)}
+          {_log_section(log_text)}
         </main>
         """,
     )
+
+
+TRANSLATION_WIDGET = """
+<div id="google_translate_element" translate="no"></div>
+<script>
+function googleTranslateElementInit() {
+  new google.translate.TranslateElement(
+    {pageLanguage: "en", autoDisplay: false}, "google_translate_element");
+}
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+"""
+
+
+def _translation_widget(run_result: Dict[str, Any]) -> str:
+    """Optional language picker (Google Website Translator), off by default.
+
+    It needs internet and sends the page text to Google when a language is
+    chosen. Without it the browser's own "Translate page" still works, because
+    the page declares `lang="en"` and marks code and charts `translate="no"`.
+    """
+    analysis = run_result.get("configuration", {}).get("analysis", {})
+    return TRANSLATION_WIDGET if analysis.get("translation_widget") is True else ""
 
 
 def _page(title: str, body: str) -> str:
@@ -791,6 +881,9 @@ def _page(title: str, body: str) -> str:
     h1 {{ font-size: clamp(2rem, 5vw, 3rem); margin: 8px 0 18px; }}
     h2 {{ font-size: 1.4rem; }}
     .eyebrow {{ color: #a1a1aa; font-size: .82rem; letter-spacing: .12em; text-transform: uppercase; }}
+    .count-groups {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 24px; }}
+    .count-groups h3 {{ margin: 12px 0 0; font-size: .95rem; color: #a1a1aa; }}
+    pre.log {{ color: #d4d4d8; max-height: 480px; overflow: auto; }}
     .headline-counts {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }}
     .headline-counts article {{ display: grid; gap: 4px; padding: 14px 16px; border: 1px solid #30343a; border-radius: 12px; background: #171a1e; }}
     .headline-counts span {{ color: #a1a1aa; font-size: .86rem; }}
@@ -866,7 +959,11 @@ def generate_report(
     html_directory.mkdir(parents=True, exist_ok=True)
     report_path = html_directory / "latest.html"
     report_path.write_text(
-        render_run_report(run_result, comparison_runs),
+        render_run_report(
+            run_result,
+            comparison_runs,
+            _read_log(output_directory, run_result),
+        ),
         encoding="utf-8",
     )
     return report_path

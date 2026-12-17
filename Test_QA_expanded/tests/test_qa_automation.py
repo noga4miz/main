@@ -157,6 +157,12 @@ class ConfigurationTests(unittest.TestCase):
                 ] = valid_count
                 validate_config(config)
 
+    def test_translation_widget_must_be_a_boolean(self):
+        config = _count_mode_config()
+        config["analysis"]["translation_widget"] = "yes"
+        with self.assertRaisesRegex(ValueError, "translation_widget"):
+            validate_config(config)
+
     def test_invalid_port_is_rejected(self):
         config = _count_mode_config()
         config["ammeters"]["greenlee"]["port"] = 0
@@ -906,11 +912,11 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertNotIn("Baseline projection", report)
         self.assertIn("coefficient of variation", report)
         self.assertRegex(report, r"<td>\d+\.\d %</td>")
-        for heading in ("Attempts", "Passed", "Failed", "Injected", "Std dev", "CV"):
+        for heading in ("Attempts", "Passed", "Failed", "Simulated", "Std dev", "CV"):
             self.assertIn(f"<th>{heading}", report)
         self.assertIn("Readings passed", report)
         self.assertIn("Real failures", report)
-        self.assertIn("Injected faults", report)
+        self.assertIn("Simulated faults", report)
 
         run["ammeters"]["greenlee"]["sampling"]["mode"] = "duration"
         self.assertIn(
@@ -950,31 +956,15 @@ class ResultAndReportTests(unittest.TestCase):
         )
         self.assertRegex(
             report,
-            r"Injected faults</span>\s*<strong class=\"sim-number\">1</strong>",
+            r"Simulated faults</span>\s*<strong class=\"sim-number\">1</strong>",
         )
-        self.assertIn("Injected: timeout", report)
+        self.assertIn("Simulated: timeout", report)
         self.assertIn("Real failure", report)
         self.assertIn("device unavailable", report)
-        self.assertIn("1 faults injected into the emulators in this run", report)
+        self.assertIn("1 simulated faults injected into the emulators in this run", report)
         self.assertIn("random target 1 per ammeter, seed 99", report)
         for color in ("#22c55e", "#ef4444"):
             self.assertIn(color, report)
-
-    def test_html_report_still_reads_legacy_simulated_failures(self):
-        run = _run_result(_count_mode_config())
-        run["ammeters"]["greenlee"]["measurements"][1].update(
-            status="failed",
-            error={
-                "type": "SimulatedMeasurementFailure",
-                "message": "Simulated failure 1 of 1 injected for this ammeter",
-            },
-        )
-        report = render_run_report(run)
-        self.assertRegex(
-            report,
-            r"Injected faults</span>\s*<strong class=\"sim-number\">1</strong>",
-        )
-        self.assertIn("Simulated failure 1 of 1", report)
 
     def test_report_tables_and_graphs_follow_the_configuration(self):
         run = _run_result(_count_mode_config())
@@ -1006,6 +996,27 @@ class ResultAndReportTests(unittest.TestCase):
         ) + ["kurtosis"]
         with self.assertRaisesRegex(ValueError, "unknown metric"):
             validate_config(config)
+
+    def test_report_shows_dates_as_plain_utc_time(self):
+        run = _run_result(_count_mode_config())
+        run["started_at"] = "2026-12-17T09:16:51.956123Z"
+        report = render_run_report(run)
+        self.assertIn("2026-12-17 09:16:51", report)
+        self.assertNotIn("09:16:51.956", report)
+
+    def test_translation_widget_is_off_by_default_and_charts_stay_untranslated(self):
+        run = _run_result(_count_mode_config())
+        report = render_run_report(run)
+        self.assertNotIn("translate.google.com", report)
+        self.assertIn('<html lang="en">', report)
+        self.assertIn('class="chart-figure" translate="no"', report)
+
+    def test_translation_widget_is_added_when_enabled(self):
+        run = _run_result(_count_mode_config())
+        run["configuration"]["analysis"]["translation_widget"] = True
+        report = render_run_report(run)
+        self.assertEqual(report.count("translate.google.com/translate_a/element.js"), 1)
+        self.assertIn('id="google_translate_element"', report)
 
     def test_html_report_works_without_plotly(self):
         report_module = __import__(
@@ -1301,6 +1312,32 @@ class LoggingTests(unittest.TestCase):
         self.assertIn("greenlee cycle 2 failed: ConnectionError: device unavailable", text)
         self.assertRegex(text, r"WARNING .*cycle 2 failed")
         self.assertIn("greenlee: failed - 3 attempts, 2 passed, 1 failed", text)
+
+    def test_report_shows_the_run_log_without_debug_lines(self):
+        run = _run_result(_count_mode_config())
+        run["log_file"] = "run.log"
+        log_text = (
+            "2026-01-01 00:00:00,000 INFO    greenlee: sampling started\n"
+            "2026-01-01 00:00:00,001 DEBUG   greenlee cycle 1: 0.5 A passed\n"
+            "2026-01-01 00:00:00,002 WARNING greenlee cycle 2 failed: <b>boom</b>\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "logs").mkdir()
+            (Path(directory) / "logs" / "run.log").write_text(log_text, encoding="utf-8")
+            report = generate_report(run, directory).read_text(encoding="utf-8")
+        self.assertIn("<h2>Run log</h2>", report)
+        self.assertIn("greenlee: sampling started", report)
+        self.assertIn("cycle 2 failed: &lt;b&gt;boom&lt;/b&gt;", report)
+        self.assertNotIn("cycle 1: 0.5 A passed", report)
+        self.assertIn("1 warnings or errors", report)
+
+    def test_report_without_a_readable_log_has_no_log_section(self):
+        run = _run_result(_count_mode_config())
+        with tempfile.TemporaryDirectory() as directory:
+            for name in (None, "missing.log", "../../etc/passwd"):
+                run["log_file"] = name
+                report = generate_report(run, directory).read_text(encoding="utf-8")
+                self.assertNotIn("<h2>Run log</h2>", report)
 
     def test_runner_writes_a_log_and_records_its_name(self):
         config = _count_mode_config()

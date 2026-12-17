@@ -136,9 +136,9 @@ are injected. Set `enabled: false` to turn the simulation off.
 
 | Ammeter | Port | Command |
 | --- | ---: | --- |
-| Greenlee | 5001 | `MEASURE_GREENLEE -get_measurement` |
-| ENTES | 5002 | `MEASURE_ENTES -get_data` |
-| CIRCUTOR | 5003 | `MEASURE_CIRCUTOR -get_measurement -current` |
+| Greenlee | 5000 | `MEASURE_GREENLEE -get_measurement` |
+| ENTES | 5001 | `MEASURE_ENTES -get_data` |
+| CIRCUTOR | 5002 | `MEASURE_CIRCUTOR -get_measurement -current` |
 
 Configuration is validated before use. Conflicting sampling modes, missing
 device settings, invalid ports, and invalid ranges are reported as errors.
@@ -208,6 +208,17 @@ The run report shows:
   started with `python -m examples.run_tests`, which runs the suite first
   (`--no-suite` skips it). A failing test fails the run.
 - Errors and the latest run's sampling plan.
+- A **Run log** section with the key lines of the run's log file (everything
+  except the per-reading DEBUG lines). Log times are UTC, like the report.
+- Counts are split into **Real device results** and **Simulated by the
+  automation**: simulated faults are caused on purpose, are shown separately
+  and never fail a device.
+
+The report is in English. Browsers can translate it ("Translate page"): it
+declares `lang="en"` and marks code, logs and charts `translate="no"`. Setting
+`analysis.translation_widget: true` also adds a language picker (Google Website
+Translator) to the report; it needs internet and sends the page text to Google
+when a language is chosen, so it is off by default.
 
 Set `analysis.visualization.history_runs_to_compare` in
 [`config/config.yaml`](config/config.yaml) to choose how many recent runs to
@@ -315,11 +326,11 @@ README and by running it:
 
 | Problem in the supplied code | Fix |
 | --- | --- |
-| The supplied README listed ports 5000/5001/5002, but `main.py` started the emulators on 5001/5002/5003. | The configuration uses the real ports (5001, 5002, 5003). |
+| The supplied README (and the commented ports in `config.yaml`) list 5000/5001/5002, but `main.py` hard-coded 5001/5002/5003. | The ports follow the README: 5000, 5001, 5002. They are set only in `config.yaml`, and `main.py` starts each emulator on its configured port. On macOS, port 5000 may be taken by AirPlay Receiver; change it in `config.yaml` if so. |
 | The commented-out requests in `main.py` sent `MEASURE_GREENLEE`, `MEASURE_ENTES` and `MEASURE_CIRCUTOR`. The emulators only answer their full commands (`-get_measurement`, `-get_data`, `-get_measurement -current`), so these requests could never work. The README also listed a CIRCUTOR command without `-current`. | The exact commands come from the emulator classes and are in `config.yaml`. `start_emulators` refuses to start if a configured command differs from the emulator's. |
 | `main.py` waited a fixed 5 seconds for the servers to start. | Each server signals readiness through an event (`ready_event`), so the runner waits only as long as needed and fails clearly on timeout. |
 | Restarting right after a run could fail with "address already in use". | The emulator sets `SO_REUSEADDR` on its socket. |
-| An unsupported command received no reply, so a client could wait forever. | The emulator replies `ERROR: unsupported command`; empty requests are ignored. |
+| An unsupported command made the server close the connection without a reply, so the client could not tell a wrong command from a dead device. | The emulator replies `ERROR: unsupported command`; empty requests are ignored. |
 | The client printed the response and returned nothing, had no timeout, and accepted any text. | `request_current_from_ammeter` has a configurable timeout (default 5 seconds) and returns a finite float. Empty, non-numeric and non-finite responses raise explicit errors. |
 | `AmmeterTestFramework.run_test` was an empty stub and `config.yaml` had empty values. | Both were implemented (see the sections above). |
 | The emulator server ran forever and could not be stopped, restarted or made to fail on purpose. | `start`/`stop`, `set_fault`/`clear_fault` and `is_running` were added; normal behavior is unchanged. This is what lets tests switch a device off and see the real client errors. |

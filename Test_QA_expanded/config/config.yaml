@@ -25,15 +25,15 @@ testing:
 
 ammeters:
   greenlee:
-    port: 5001
+    port: 5000
     command: "MEASURE_GREENLEE -get_measurement"
     current_range_a: [0.01, 100.0]
   entes:
-    port: 5002
+    port: 5001
     command: "MEASURE_ENTES -get_data"
     current_range_a: [5.0, 200.0]
   circutor:
-    port: 5003
+    port: 5002
     command: "MEASURE_CIRCUTOR -get_measurement -current"
     current_range_a: [0.001, 0.1]
 
@@ -47,11 +47,12 @@ analysis:
     - minimum
     - maximum
     - coefficient_of_variation_percent
+  # true adds a language picker (Google Website Translator) to the report; it
+  # needs internet and sends the page text to Google when a language is chosen.
+  translation_widget: false
   visualization:
     # false: tables only, no graphs
     enabled: true
-    plot_types:
-      - measurements_by_sample
     history_runs_to_compare: 1
 
 result_management:

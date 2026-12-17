@@ -10,7 +10,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from .result_store import PROJECT_ROOT
+from ..utils.config import PROJECT_ROOT
 
 
 TESTS_DIRECTORY = PROJECT_ROOT / "tests"
@@ -63,7 +63,6 @@ TEST_REQUIREMENTS = {
     "test_json_history_rejects_filename_run_id_mismatch": "R8",
     "test_html_report_explains_metrics_and_shows_all_graphs": "R15",
     "test_html_report_separates_real_and_injected_failures": "R15",
-    "test_html_report_still_reads_legacy_simulated_failures": "R15",
     "test_html_report_works_without_plotly": "R10",
     "test_report_tables_and_graphs_follow_the_configuration": "R15",
     "test_configuration_rejects_unknown_statistics": "R15",
@@ -87,6 +86,12 @@ TEST_REQUIREMENTS = {
     "test_run_editor_value_changes_follow_the_range_rule": "EH",
     "test_run_editor_rejects_invalid_requests": "EH",
     "test_report_tool_edits_a_copy_and_rebuilds_the_report": "R8",
+    "test_report_shows_the_run_log_without_debug_lines": "LG",
+    "test_report_without_a_readable_log_has_no_log_section": "LG",
+    "test_report_shows_dates_as_plain_utc_time": "R15",
+    "test_translation_widget_is_off_by_default_and_charts_stay_untranslated": "R15",
+    "test_translation_widget_is_added_when_enabled": "R15",
+    "test_translation_widget_must_be_a_boolean": "R15",
     "test_logger_writes_levels_to_a_file_per_run": "LG",
     "test_framework_logs_failed_readings_with_their_reason": "LG",
     "test_runner_writes_a_log_and_records_its_name": "LG",

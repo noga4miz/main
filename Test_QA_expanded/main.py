@@ -2,9 +2,9 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
 from Ammeters.Circutor_Ammeter import CircutorAmmeter
-from Ammeters.base_ammeter import AmmeterEmulatorBase
 from Ammeters.Entes_Ammeter import EntesAmmeter
 from Ammeters.Greenlee_Ammeter import GreenleeAmmeter
+from Ammeters.base_ammeter import AmmeterEmulatorBase
 from Ammeters.client import request_current_from_ammeter
 from src.utils.config import load_config, validate_config
 
