@@ -1,6 +1,7 @@
 import copy
 import io
 import json
+import re
 import socket
 import tempfile
 import threading
@@ -37,6 +38,19 @@ from src.testing.scenario import (
 from src.testing.test_framework import AmmeterTestFramework, calculate_statistics
 from src.utils.config import load_config, validate_config
 from src.utils.logger import TestLogger
+
+
+
+def _report_data(report):
+    """The run data embedded in a report page (the page draws itself from it)."""
+    match = re.search(
+        r'<script type="application/json" id="report-data">(.*?)</script>', report, re.S
+    )
+    return json.loads(match.group(1))
+
+
+def _trace_names(measurement):
+    return [trace.get("name", "") for trace in measurement["figure"]["data"]]
 
 
 def _device_result(config, ammeter_type):
@@ -794,13 +808,20 @@ class ScenarioTests(unittest.TestCase):
         run["ammeters"]["greenlee"] = framework.run_test("greenlee")
         run["scenario"] = {"name": "test", "seed": 3, "expectations_met": False}
         report = render_run_report(run)
-        self.assertIn("Scenario run (simulated)", report)
-        self.assertIn("Simulated run, not real measurements", report)
-        self.assertIn(">Expected</th>", report)
-        self.assertIn("failed: expected 5, got 2", report)
+        data = _report_data(report)
+        self.assertIn("Scenario run", report)
         self.assertIn('class="scenario"', report)
-        self.assertIn("not part of a scenario run", report)
-        self.assertNotIn("<th>Expected</th>", render_run_report(_run_result(framework.config)))
+        self.assertEqual(data["run"]["scenario"]["name"], "test")
+        greenlee = data["measurements"][0]
+        failed_check = [c for c in greenlee["expectation"] if not c["ok"]][0]
+        self.assertEqual(
+            (failed_check["name"], failed_check["expected"], failed_check["actual"]),
+            ("failed", "5", "2"),
+        )
+        self.assertFalse(data["unit_tests"]["ran"])
+        real = _report_data(render_run_report(_run_result(framework.config)))
+        self.assertIsNone(real["run"]["scenario"])
+        self.assertEqual(real["measurements"][0]["expectation"], [])
 
     def test_scenario_runs_stay_out_of_the_comparison_with_real_runs(self):
         config = _count_mode_config()
@@ -846,24 +867,26 @@ class ResultAndReportTests(unittest.TestCase):
         config = _count_mode_config()
         run = _run_result(config)
         report = render_run_report(run)
-        self.assertEqual(report.count('class="plotly-graph-div"'), 3)
-        self.assertIn("How to read the graphs", report)
-        self.assertIn("Measurement cycle", report)
-        self.assertIn("Current (A)", report)
-        self.assertIn("1 standard deviation (passed readings)", report)
-        self.assertIn("Moving average of last 5 passed readings", report)
+        data = _report_data(report)
+        self.assertEqual(len(data["measurements"]), 3)
+        for measurement in data["measurements"]:
+            names = _trace_names(measurement)
+            self.assertTrue(any("Moving average of last 5 passed readings" in n for n in names))
+            self.assertTrue(any("1 standard deviation (passed readings)" in n for n in names))
+            layout = measurement["figure"]["layout"]
+            self.assertIn("Measurement cycle", layout["xaxis"]["title"]["text"])
+            self.assertEqual(layout["yaxis"]["title"]["text"], "Current (A)")
         self.assertNotIn("Baseline projection", report)
+        keys = [m["key"] for m in data["settings"]["metrics"]]
+        self.assertIn("coefficient_of_variation_percent", keys)
+        self.assertIn("How to read the graphs", report)
         self.assertIn("coefficient of variation", report)
-        self.assertRegex(report, r"<td>\d+\.\d %</td>")
-        for heading in ("Attempts", "Passed", "Failed", "Std dev", "CV"):
-            self.assertIn(f"<th>{heading}", report)
-        self.assertIn("Readings passed", report)
-        self.assertIn("Failures", report)
+        stats = data["measurements"][0]["stats"]
+        self.assertEqual((stats["passed"], stats["failed"]), (3, 0))
 
         run["ammeters"]["greenlee"]["sampling"]["mode"] = "duration"
-        self.assertIn(
-            "measured rate 2.000000 readings/second", render_run_report(run)
-        )
+        sampling = _report_data(render_run_report(run))["measurements"][0]["sampling"]
+        self.assertEqual(sampling["measured_rate_hz"], 2.0)
 
     def test_report_tables_and_graphs_follow_the_configuration(self):
         run = _run_result(_count_mode_config())
@@ -872,21 +895,22 @@ class ResultAndReportTests(unittest.TestCase):
             "mean", "median", "standard_deviation", "minimum", "maximum",
         ]
         analysis["visualization"]["enabled"] = False
-        report = render_run_report(run)
-        self.assertNotIn("<th>CV", report)
-        self.assertNotIn("coefficient of variation", report)
-        self.assertNotIn('class="plotly-graph-div"', report)
-        self.assertNotIn("How to read the graphs", report)
-        self.assertIn("Results per device", report)
-        self.assertIn("Median (A)", report)
+        data = _report_data(render_run_report(run))
+        keys = [m["key"] for m in data["settings"]["metrics"]]
+        self.assertNotIn("coefficient_of_variation_percent", keys)
+        self.assertIn("median", keys)
+        self.assertFalse(data["settings"]["charts"])
+        self.assertTrue(all(m["figure"] is None for m in data["measurements"]))
+        self.assertNotIn('<script src="plotly.min.js"', render_run_report(run))
 
         analysis["visualization"]["enabled"] = True
         analysis["statistical_metrics"] = list(analysis["statistical_metrics"]) + [
             "coefficient_of_variation_percent"
         ]
-        with_everything = render_run_report(run)
-        self.assertEqual(with_everything.count('class="plotly-graph-div"'), 3)
-        self.assertIn("<th>CV</th>", with_everything)
+        with_everything = _report_data(render_run_report(run))
+        self.assertTrue(all(m["figure"] for m in with_everything["measurements"]))
+        keys = [m["key"] for m in with_everything["settings"]["metrics"]]
+        self.assertIn("coefficient_of_variation_percent", keys)
 
     def test_configuration_rejects_unknown_statistics(self):
         config = _count_mode_config()
@@ -937,10 +961,12 @@ class ResultAndReportTests(unittest.TestCase):
         run = _run_result(_count_mode_config())
         with patch.object(report_module, "go", None):
             report = render_run_report(run)
-        self.assertNotIn('class="plotly-graph-div"', report)
+        data = _report_data(report)
+        self.assertFalse(data["settings"]["plotly"])
+        self.assertTrue(all(m["figure"] is None for m in data["measurements"]))
+        self.assertNotIn('<script src="plotly.min.js"', report)
         self.assertIn("Plotly is not installed", report)
-        self.assertIn("Results per device", report)
-        self.assertIn("0.300000", report)
+        self.assertEqual(data["measurements"][0]["stats"]["mean"], 0.3)
 
     def test_run_comparison_table_lists_each_run(self):
         config = _count_mode_config()
@@ -949,13 +975,79 @@ class ResultAndReportTests(unittest.TestCase):
         second = _run_result(config)
         second["started_at"] = "2026-01-02T00:00:00Z"
         second["ammeters"]["greenlee"]["measurements"][0]["value"] = 0.9
-        report = render_run_report(second, [first, second])
-        self.assertEqual(report.count("<h3>Run comparison (A)</h3>"), 3)
-        self.assertIn("2026-01-01 00:00:00 | " + first["run_id"][:8], report)
-        self.assertIn("(latest)", report)
-        self.assertIn("Earlier run 2026-01-01 00:00:00", report)
-        single = render_run_report(second)
-        self.assertNotIn("Run comparison", single)
+        data = _report_data(render_run_report(second, [first, second]))
+        for measurement in data["measurements"]:
+            self.assertEqual(len(measurement["history"]), 2)
+        greenlee = data["measurements"][0]
+        self.assertEqual(
+            greenlee["history"][1]["label"], "2026-01-01 00:00:00 | " + first["run_id"][:8]
+        )
+        self.assertTrue(greenlee["history"][0]["latest"])
+        self.assertTrue(any("Earlier run 2026-01-01 00:00:00" in n for n in _trace_names(greenlee)))
+        single = _report_data(render_run_report(second))
+        self.assertEqual(len(single["measurements"][0]["history"]), 1)
+
+    def test_report_attaches_failed_readings_and_ammeter_logs_to_each_test(self):
+        run = _run_result(_count_mode_config())
+        framework = _scripted_framework(
+            _scenario(greenlee={"faults": [{"kind": "timeout", "times": 2}]}), count=10
+        )
+        run["ammeters"]["greenlee"] = framework.run_test("greenlee")
+        log_text = (
+            "2026-01-01 00:00:00,000 INFO    run started\n"
+            "2026-01-01 00:00:00,001 INFO    greenlee: sampling started\n"
+            "2026-01-01 00:00:00,002 WARNING entes cycle 2 failed: boom\n"
+            "2026-01-01 00:00:00,003 DEBUG   greenlee cycle 1: 0.5 A passed\n"
+        )
+        data = _report_data(render_run_report(run, log_text=log_text))
+        greenlee, entes, circutor = data["measurements"]
+        failed = [r for r in greenlee["readings"] if r["status"] == "failed"]
+        self.assertEqual(len(failed), 2)
+        self.assertEqual(greenlee["stats"]["failed"], 2)
+        self.assertEqual(greenlee["log"], ["2026-01-01 00:00:00,001 INFO    greenlee: sampling started"])
+        self.assertEqual(len(entes["log"]), 1)
+        self.assertIn("entes cycle 2 failed", entes["log"][0])
+        self.assertEqual(circutor["log"], [])
+        self.assertEqual(len(data["log"]), 3)
+        self.assertFalse(any(" DEBUG " in line for line in data["log"]))
+        run["ammeters"]["entes"]["measurements"] = [1.0, 1.0, 50.0, 1.0]
+        run["ammeters"]["entes"]["statistics"] = calculate_statistics(
+            run["ammeters"]["entes"]["measurements"]
+        )
+        entes = _report_data(render_run_report(run))["measurements"][1]
+        self.assertGreater(
+            entes["stats"]["coefficient_of_variation_percent"],
+            _report_data(render_run_report(run))["settings"]["cv_warning_percent"],
+        )
+
+    def test_unit_tests_are_grouped_under_the_ammeters_they_exercise(self):
+        run = _run_result(_count_mode_config())
+        run["test_suite"] = suite_runner.run_suite(
+            suite=TestSuiteReportingTests._sample_suite(None)
+        )
+        run["test_suite"]["tests"][0]["devices"] = {"greenlee": "passed", "entes": "failed"}
+        data = _report_data(render_run_report(run))
+        self.assertTrue(data["unit_tests"]["ran"])
+        self.assertEqual(len(data["unit_tests"]["tests"]), 3)
+        self.assertEqual(
+            data["unit_tests"]["tests"][0]["devices"], {"greenlee": "passed", "entes": "failed"}
+        )
+        self.assertEqual(data["unit_tests"]["tests"][1]["devices"], {})
+        self.assertIn("function leavesFor", render_run_report(run))
+
+    def test_report_shares_one_charts_library_and_links_the_json(self):
+        run = _run_result(_count_mode_config())
+        with tempfile.TemporaryDirectory() as directory:
+            save_run(run, directory)
+            report_path = generate_report(run, directory)
+            report = report_path.read_text(encoding="utf-8")
+            library = report_path.parent / "plotly.min.js"
+            self.assertTrue(library.is_file())
+        self.assertLess(len(report), 500_000)
+        self.assertIn('<script src="plotly.min.js"', report)
+        self.assertEqual(
+            _report_data(report)["run"]["json_href"], f'../json/{run["run_id"]}.json'
+        )
 
     def test_html_report_rejects_invalid_run_id(self):
         with self.assertRaisesRegex(ValueError, "valid run ID"):
@@ -997,12 +1089,18 @@ class ResultAndReportTests(unittest.TestCase):
             result["measurements"] = readings
             result["statistics"] = calculate_statistics(readings)
 
-        report = render_run_report(second_run, [first_run, second_run])
-        self.assertEqual(report.count('class="plotly-graph-div"'), 3)
-        self.assertIn("2026-01-01 00:00:00", report)
-        self.assertIn("2026-01-02 00:00:00", report)
-        self.assertIn(first_run["run_id"][:8], report)
-        self.assertIn(second_run["run_id"][:8], report)
+        data = _report_data(render_run_report(second_run, [first_run, second_run]))
+        self.assertEqual(len(data["measurements"]), 3)
+        for measurement in data["measurements"]:
+            titles = measurement["figure"]["layout"]["title"]["text"]
+            self.assertIn("2026-01-02 00:00:00", titles)
+            self.assertIn(second_run["run_id"][:8], titles)
+            self.assertTrue(
+                any(
+                    "2026-01-01 00:00:00" in n and first_run["run_id"][:8] in n
+                    for n in _trace_names(measurement)
+                )
+            )
 
     def test_report_uses_only_the_configured_number_of_recent_runs(self):
         config = _count_mode_config()
@@ -1018,10 +1116,13 @@ class ResultAndReportTests(unittest.TestCase):
                 save_run(run, directory)
             report_path = generate_report(runs[-1], directory)
             report = report_path.read_text(encoding="utf-8")
-            self.assertEqual(report.count('class="plotly-graph-div"'), 3)
-            self.assertNotIn("2026-01-01T00:00:00Z", report)
-            self.assertIn("2026-01-02 00:00:00", report)
-            self.assertIn("2026-01-03 00:00:00", report)
+        data = _report_data(report)
+        self.assertEqual(data["run"]["runs_in_graphs"], 2)
+        for measurement in data["measurements"]:
+            labels = " ".join(h["label"] for h in measurement["history"])
+            self.assertNotIn("2026-01-01", labels)
+            self.assertIn("2026-01-02 00:00:00", labels)
+            self.assertIn("2026-01-03 00:00:00", labels)
 
     def test_runner_archives_json_and_generates_html(self):
         config = _count_mode_config()
@@ -1112,11 +1213,13 @@ class LoggingTests(unittest.TestCase):
             (Path(directory) / "logs").mkdir()
             (Path(directory) / "logs" / "run.log").write_text(log_text, encoding="utf-8")
             report = generate_report(run, directory).read_text(encoding="utf-8")
-        self.assertIn("<h2>Run log</h2>", report)
-        self.assertIn("greenlee: sampling started", report)
-        self.assertIn("cycle 2 failed: &lt;b&gt;boom&lt;/b&gt;", report)
+        data = _report_data(report)
+        self.assertEqual(len(data["log"]), 2)
+        self.assertIn("greenlee: sampling started", data["log"][0])
+        self.assertIn("cycle 2 failed: <b>boom</b>", data["log"][1])
+        self.assertEqual(data["measurements"][0]["log"], data["log"])
+        self.assertNotIn("<b>boom</b>", report)  # never raw markup in the page
         self.assertNotIn("cycle 1: 0.5 A passed", report)
-        self.assertIn("1 warnings or errors", report)
 
     def test_report_without_a_readable_log_has_no_log_section(self):
         run = _run_result(_count_mode_config())
@@ -1124,7 +1227,7 @@ class LoggingTests(unittest.TestCase):
             for name in (None, "missing.log", "../../etc/passwd"):
                 run["log_file"] = name
                 report = generate_report(run, directory).read_text(encoding="utf-8")
-                self.assertNotIn("<h2>Run log</h2>", report)
+                self.assertEqual(_report_data(report)["log"], [])
 
     def test_runner_writes_a_log_and_records_its_name(self):
         config = _count_mode_config()
@@ -1176,15 +1279,34 @@ class TestSuiteReportingTests(unittest.TestCase):
 
     def test_report_shows_automated_test_results(self):
         run = _run_result(_count_mode_config())
-        without = render_run_report(run)
-        self.assertIn("The unit tests were not run", without)
+        without = _report_data(render_run_report(run))
+        self.assertFalse(without["unit_tests"]["ran"])
+        self.assertIn("The unit tests were not run", render_run_report(run))
 
         run["test_suite"] = suite_runner.run_suite(suite=self._sample_suite())
-        report = render_run_report(run)
-        self.assertIn("<h2>Automated tests</h2>", report)
-        self.assertIn("1 of 3 tests passed, 1 failed, 1 skipped", report)
-        self.assertIn("deliberate failure for the report", report)
-        self.assertIn("Unit tests passed", report)
+        data = _report_data(render_run_report(run))
+        self.assertTrue(data["unit_tests"]["ran"])
+        statuses = sorted(t["status"] for t in data["unit_tests"]["tests"])
+        self.assertEqual(statuses, ["failed", "passed", "skipped"])
+        failed = [t for t in data["unit_tests"]["tests"] if t["status"] == "failed"][0]
+        self.assertIn("deliberate failure for the report", failed["message"])
+        self.assertEqual(data["unit_tests"]["status"], "failed")
+
+    def test_looping_tests_report_one_result_per_ammeter(self):
+        class Looping(unittest.TestCase):
+            def test_each_ammeter(self):
+                for name in ("greenlee", "entes", "circutor"):
+                    with self.subTest(ammeter=name):
+                        self.assertNotEqual(name, "entes")
+
+        result = suite_runner.run_suite(
+            suite=unittest.defaultTestLoader.loadTestsFromTestCase(Looping)
+        )
+        self.assertEqual(
+            result["tests"][0]["devices"],
+            {"greenlee": "passed", "entes": "failed", "circutor": "passed"},
+        )
+        self.assertEqual(result["tests"][0]["status"], "failed")
 
     def test_every_test_is_mapped_to_a_requirement(self):
         discovered = {

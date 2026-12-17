@@ -17,9 +17,10 @@ measurement accuracy.
 - PyYAML (required) and Plotly (graphs only; installed from `requirements.txt`)
 
 The automation and its tests otherwise use Python's standard library. Pytest,
-Allure, a database, and external charting services are not required. Plotly is
-embedded in the generated report, so its interactive charts work offline;
-without Plotly the report still contains all tables.
+Allure, a database, and external charting services are not required. Plotly's library is
+written once as `results/html/plotly.min.js` next to the reports, so the
+interactive charts work offline and every report stays small; keep that file
+beside the report. Without Plotly the report still contains all tables.
 
 ## Setup
 
@@ -207,37 +208,53 @@ without a numeric reading contributes to the failed count but not to numeric
 statistics. Each device also records `sampling.stopped_early`, and in a
 scenario run an `expectation` with each check.
 
-The run report shows:
+The report is laid out like an Allure report: a sidebar with four pages, and
+the page draws itself from the run's data embedded in the file (open it in a
+browser; it needs JavaScript).
 
-- Headline counts: readings passed, failures, devices passed/failed and unit
-  tests passed. A device fails when any reading fails (invalid reply,
-  out-of-range value, connection error).
-- One table with a row per ammeter: status, attempts, passed, failed,
-  and the statistics listed in `analysis.statistical_metrics`
-  (mean, median, standard deviation, minimum, maximum and optionally the
-  coefficient of variation, a consistency measure that is comparable between
-  ammeters of different scale) in amperes, from passed readings only.
-- Exactly three interactive graphs, one per ammeter (set
-  `analysis.visualization.enabled: false` for tables only). Passed readings
-  are green circles and failures red crosses. A dashed line marks the mean of passed readings, a shaded band one
-  standard deviation around it (a narrow band means consistent readings), and
-  a blue line the moving average of the last five passed readings. Hover shows
-  cycle, time since the start, current in A, outcome and reason. There is no
-  forecast line: the data are random, so a projection would mislead.
-- A failure-details list per ammeter (with the scripted fault kind, in a
-  scenario run)
-  and, when several runs are selected, a run-comparison table with the same
-  columns for each run.
-- An **Automated tests** section: every unit test with its result, grouped by
-  the requirement it proves (including the `main.py`, live-emulator and
-  scenario tests), plus a headline count. It appears when the run was
-  started with `python -m examples.run_tests`, which runs the suite first
-  (`--no-suite` skips it). A failing test fails the run.
-- Errors and the latest run's sampling plan.
-- A **Run log** section with the key lines of the run's log file (everything
-  except the per-reading DEBUG lines). Log times are UTC, like the report.
-- In a scenario run: a floating "Scenario run" badge, a highlighted "simulated run" note and an
-  **Expected** column that shows, per device, which expectations were met.
+- **Overview**: the run's status, donuts of test cases and readings (click a part
+  to open those tests in Suites), a bar per suite, the failed test cases and the
+  environment (run ID, times, duration, sampling plan, ports and ranges, log
+  file, a link to the run's JSON).
+- **Suites**: a tree on the left and the selected test on the right. By default
+  tests are grouped **by ammeter**: Greenlee, Entes and Circutor each hold their
+  *measurement run* and the unit tests that exercise that ammeter (a test that
+  loops over the ammeters appears under each, with that ammeter's own result);
+  tests that are not ammeter-specific are under *General*. The group selector
+  can also group by requirement. The tree has a search box and status filters.
+  A unit test shows its requirement, description, failure message and method.
+  An ammeter's measurement run has tabs: **Overview** (status, scenario
+  expectations, statistics from passed readings, the interactive graph and the
+  sampling parameters), **Execution** (every reading as a step), **Logs** (the
+  run-log lines that name that ammeter, without per-reading DEBUG lines) and
+  **History** (the same statistics for earlier runs).
+- **Graphs**: the interactive graph of each ammeter (set
+  `analysis.visualization.enabled: false` for none) and how to read it. Passed
+  readings are green circles and failures red crosses; a dashed line is the mean
+  of passed readings, a shaded band one standard deviation around it, a blue
+  line the moving average of the last five passed readings, and earlier runs
+  thin colored lines. Hover shows cycle, time, current, outcome and reason.
+  There is no forecast line: the data are random.
+- **Run log**: the key lines of the run's log file (everything except the
+  per-reading DEBUG lines). Log times are UTC, like the report.
+
+The statistics are those listed in `analysis.statistical_metrics`, in amperes,
+with four significant digits. A CV above 100 % is flagged "high variation" for
+attention; it never changes pass/fail. The unit tests appear when the run was
+started with `python -m examples.run_tests` (it runs the suite first;
+`--no-suite` skips it); a failing test fails the run. In a scenario run there is
+a floating "Scenario run" badge, a "simulated run" note, and each measurement
+shows the scenario's expectations.
+
+Which tests belong to which ammeter comes from the suite runner: tests that
+loop with `subTest(ammeter=...)` are detected automatically, and
+`TEST_DEVICES` in [`src/testing/suite_runner.py`](src/testing/suite_runner.py)
+lists the few others. A test that merely uses one ammeter as an example stays
+under *General*.
+
+The report's CSS, page script and templates are in
+[`src/testing/report_assets/`](src/testing/report_assets/); they are inlined, so
+each report is one file (plus the shared `plotly.min.js` for the graphs).
 
 The report is in English. Browsers can translate it ("Translate page"): it
 declares `lang="en"` and marks code, logs and charts `translate="no"`. Setting

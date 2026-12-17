@@ -61,6 +61,10 @@ TEST_REQUIREMENTS = {
     "test_json_history_rejects_filename_run_id_mismatch": "R8",
     "test_html_report_explains_metrics_and_shows_all_graphs": "R15",
     "test_html_report_works_without_plotly": "R10",
+    "test_report_attaches_failed_readings_and_ammeter_logs_to_each_test": "R15",
+    "test_report_shares_one_charts_library_and_links_the_json": "R15",
+    "test_unit_tests_are_grouped_under_the_ammeters_they_exercise": "R15",
+    "test_looping_tests_report_one_result_per_ammeter": "R15",
     "test_report_tables_and_graphs_follow_the_configuration": "R15",
     "test_configuration_rejects_unknown_statistics": "R15",
     "test_run_comparison_table_lists_each_run": "R8",
@@ -96,6 +100,20 @@ TEST_REQUIREMENTS = {
     "test_scenario_runs_stay_out_of_the_comparison_with_real_runs": "BX",
     "test_the_device_keeps_answering_after_each_fault": "EH",
     "test_unfaulted_readings_are_repeatable_and_inside_the_range": "BX",
+}
+
+
+ALL_AMMETERS = ("greenlee", "entes", "circutor")
+
+# Tests that exercise devices without a `subTest(ammeter=...)` loop. A test that
+# only uses one device as a convenient example is not listed: the report shows
+# it under "General". Tests that loop with `subTest(ammeter=name)` are detected
+# automatically, with one result per device.
+TEST_DEVICES = {
+    "test_default_configuration_contains_all_devices": ALL_AMMETERS,
+    "test_main_returns_a_reading_for_every_ammeter": ALL_AMMETERS,
+    "test_live_ammeter_rejects_wrong_command_explicitly": ("greenlee",),
+    "test_live_ammeter_unreachable_port_is_recorded": ("greenlee",),
 }
 
 
@@ -135,12 +153,14 @@ class _Collector(unittest.TestResult):
         self._started: float = 0.0
         self._problem: Optional[str] = None
         self._skip: Optional[str] = None
+        self._devices: Dict[str, str] = {}
 
     def startTest(self, test) -> None:
         super().startTest(test)
         self._started = time.monotonic()
         self._problem = None
         self._skip = None
+        self._devices = {}
 
     def addFailure(self, test, err) -> None:
         super().addFailure(test, err)
@@ -152,6 +172,12 @@ class _Collector(unittest.TestResult):
 
     def addSubTest(self, test, subtest, err) -> None:
         super().addSubTest(test, subtest, err)
+        params = getattr(subtest, "params", None)
+        if params is not None and "ammeter" in params:
+            name = str(params["ammeter"])
+            state = "failed" if err is not None else "passed"
+            if self._devices.get(name) != "failed":
+                self._devices[name] = state
         if err is not None and self._problem is None:
             problems = self.failures + self.errors
             self._problem = problems[-1][1] if problems else "subtest failed"
@@ -164,6 +190,9 @@ class _Collector(unittest.TestResult):
         super().stopTest(test)
         method = method_name_of(test.id())
         status = "failed" if self._problem else ("skipped" if self._skip else "passed")
+        devices = dict(self._devices) or {
+            name: status for name in TEST_DEVICES.get(method, ())
+        }
         self.records.append(
             {
                 "id": test.id(),
@@ -171,6 +200,7 @@ class _Collector(unittest.TestResult):
                 "name": method,
                 "description": _description(method),
                 "requirement": TEST_REQUIREMENTS.get(method),
+                "devices": devices,
                 "status": status,
                 "duration_seconds": time.monotonic() - self._started,
                 "message": self._problem or self._skip,

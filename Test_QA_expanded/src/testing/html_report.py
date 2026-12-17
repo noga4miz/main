@@ -1,7 +1,11 @@
 import math
 import statistics
+from datetime import datetime
+import json
+import re
 from html import escape
 from pathlib import Path
+from string import Template
 from typing import Any, Dict, List, Optional, Sequence, Union
 from uuid import UUID
 
@@ -41,6 +45,11 @@ COLORS = {
     "passed": "#22c55e",
     "failed": "#ef4444",
 }
+# Informational only: a CV above this is flagged "high variation" in the report.
+# It never changes a device's or the run's pass/fail status.
+CV_WARNING_PERCENT = 100.0
+ASSETS_DIRECTORY = Path(__file__).parent / "report_assets"
+PLOTLY_FILE = "plotly.min.js"
 EARLIER_RUN_COLORS = ("#60a5fa", "#c084fc", "#2dd4bf", "#f472b6")
 
 
@@ -58,14 +67,12 @@ def _run_id(run_result: Dict[str, Any]) -> str:
         raise ValueError("HTML report requires a valid run ID") from exc
 
 
-def _format_number(value: Any) -> str:
-    if value is None:
-        return "N/A"
+def _checked_number(value: Any) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"Expected a numeric report value, received {value!r}")
     if not math.isfinite(value):
         raise ValueError("Report values must be finite")
-    return f"{value:.6f}"
+    return value
 
 
 def _sampling_description(run_result: Dict[str, Any]) -> str:
@@ -107,15 +114,6 @@ def _charts_enabled(run_result: Dict[str, Any]) -> bool:
     if not isinstance(visualization, dict):
         return True
     return bool(visualization.get("enabled", True))
-
-
-def _metric_headers(metrics: Sequence[str], unit: str = "") -> str:
-    return "".join(
-        f"<th>{METRIC_LABELS[key]}"
-        + (f" ({unit})" if unit and key != "coefficient_of_variation_percent" else "")
-        + "</th>"
-        for key in metrics
-    )
 
 
 def _comparison_limit(run_result: Dict[str, Any]) -> int:
@@ -236,20 +234,13 @@ def _run_label(run: Dict[str, Any]) -> str:
     return f"{started_at} | {_run_id(run)[:8]}"
 
 
-def _chart_unavailable() -> str:
-    return (
-        '<p class="empty">Charts are unavailable because Plotly is not '
-        "installed (<code translate=\"no\">pip install plotly</code>). All numbers are in the "
-        "tables.</p>"
-    )
-
-
-def _measurement_chart(
+def _measurement_figure(
     ammeter_type: str,
     runs: Sequence[Dict[str, Any]],
-) -> str:
+) -> Optional[Dict[str, Any]]:
+    """The Plotly figure (as JSON data) of one ammeter, or None without data/Plotly."""
     if go is None:
-        return _chart_unavailable()
+        return None
 
     figure = go.Figure()
     latest_run = runs[-1]
@@ -278,7 +269,7 @@ def _measurement_chart(
     records = _measurement_records(latest_run.get("ammeters", {}).get(ammeter_type, {}))
     passed = _passed_numeric_records(records)
     if not any(record["value"] is not None for record in records):
-        return '<p class="empty">No numeric readings were collected for this ammeter.</p>'
+        return None
 
     if passed:
         figure.add_trace(
@@ -392,139 +383,21 @@ def _measurement_chart(
         },
         margin={"l": 70, "r": 24, "t": 64, "b": 125},
     )
-    figure_html = figure.to_html(
-        full_html=False,
-        include_plotlyjs=False,
-        config={"responsive": True, "displaylogo": False},
-    )
-    # Plotly draws its own text; machine translation would break the layout.
-    return f'<figure class="chart-figure" translate="no">{figure_html}</figure>'
-
-
-def _statistics_cells(summary: Dict[str, Any], metrics: Sequence[str]) -> str:
-    cells = []
-    for key in metrics:
-        value = summary[key]
-        if key == "coefficient_of_variation_percent":
-            cells.append(f"<td>{'N/A' if value is None else f'{value:.1f} %'}</td>")
-        else:
-            cells.append(f"<td>{escape(_format_number(value))}</td>")
-    return "".join(cells)
-
-
-def _run_comparison_table(
-    ammeter_type: str,
-    runs: Sequence[Dict[str, Any]],
-    metrics: Sequence[str],
-) -> str:
-    if len(runs) < 2:
-        return ""
-    rows = []
-    for run in reversed(runs):
-        result = run.get("ammeters", {}).get(ammeter_type)
-        if result is None:
-            continue
-        summary = _summary(_measurement_records(result))
-        marker = " (latest)" if run is runs[-1] else ""
-        rows.append(
-            f"<tr><th scope=\"row\">{escape(_run_label(run))}{marker}</th>"
-            f"<td>{summary['attempts']}</td><td>{summary['passed']}</td>"
-            f"<td>{summary['failed']}</td>"
-            f"{_statistics_cells(summary, metrics)}</tr>"
-        )
-    return (
-        "<h3>Run comparison (A)</h3>"
-        '<div class="table-wrap"><table><thead><tr><th>Run</th>'
-        "<th>Attempts</th><th>Passed</th><th>Failed</th>"
-        + _metric_headers(metrics)
-        + "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
-    )
-
-
-def _failure_details(records: Sequence[Dict[str, Any]]) -> str:
-    failures = [record for record in records if record["status"] == "failed"]
-    if not failures:
-        return ""
-    rows = []
-    for record in failures:
-        error = record.get("error")
-        reason = (
-            str(error.get("message", "Measurement failed"))
-            if isinstance(error, dict)
-            else "Measurement failed"
-        )
-        rows.append(
-            f"<tr><td>{record['cycle']}</td>"
-            f"<td>Failed{escape(': ' + record['fault']) if record['fault'] else ''}</td>"
-            f"<td>{escape(_format_number(record['value']))}</td>"
-            f"<td>{escape(reason)}</td></tr>"
-        )
-    return (
-        f"<details><summary>Failure details ({len(failures)})</summary>"
-        '<div class="table-wrap"><table><thead><tr><th>Cycle</th>'
-        "<th>Type</th><th>Value (A)</th><th>Reason</th></tr></thead><tbody>"
-        + "".join(rows)
-        + "</tbody></table></div></details>"
-    )
-
-
-def _outcome_counts(run_result: Dict[str, Any]) -> Dict[str, int]:
-    counts = {"passed": 0, "failed": 0}
-    for result in run_result.get("ammeters", {}).values():
-        for record in _measurement_records(result):
-            counts[record["kind"]] += 1
-    return counts
+    return json.loads(figure.to_json())
 
 
 def _is_scenario(run_result: Dict[str, Any]) -> bool:
     return isinstance(run_result.get("scenario"), dict)
 
 
-def _scenario_note(run_result: Dict[str, Any]) -> str:
-    scenario = run_result.get("scenario")
-    if not isinstance(scenario, dict):
-        return ""
-    met = scenario.get("expectations_met")
-    return (
-        '<p class="simulation-note"><strong>Simulated run, not real '
-        "measurements.</strong> The results come from the scenario "
-        f'<code translate="no">{escape(str(scenario.get("name", "")))}</code> '
-        f"(seed {escape(str(scenario.get('seed', 0)))}); no device was used. "
-        + (escape(str(scenario["description"])) + " " if scenario.get("description") else "")
-        + "The Expected column shows what the scenario asked for. "
-        + (
-            "<strong>All expectations were met.</strong>"
-            if met
-            else "<strong>Some expectations were not met.</strong>"
-        )
-        + "</p>"
-    )
-
-
-def _expected_cell(result: Dict[str, Any]) -> str:
-    expectation = result.get("expectation")
-    if not isinstance(expectation, dict) or not expectation.get("checks"):
-        return '<td class="scenario-only">-</td>'
-    lines = []
-    for check in expectation["checks"]:
-        css = "pass-number" if check["ok"] else "fail-number"
-        detail = (
-            f"{check['name']} {check['expected']}"
-            if check["ok"]
-            else f"{check['name']}: expected {check['expected']}, got {check['actual']}"
-        )
-        lines.append(f'<div class="{css}">{escape(detail)}</div>')
-    return '<td class="scenario-only">' + "".join(lines) + "</td>"
-
-
-def _log_note(run_result: Dict[str, Any]) -> str:
-    name = run_result.get("log_file")
-    if not name:
-        return ""
-    return (
-        '&middot; <strong>Log:</strong> '
-        f'<code translate="no">logs/{escape(str(name))}</code>'
-    )
+def _duration_seconds(run_result: Dict[str, Any]) -> Optional[float]:
+    try:
+        start = datetime.fromisoformat(str(run_result["started_at"]).replace("Z", "+00:00"))
+        end = datetime.fromisoformat(str(run_result["finished_at"]).replace("Z", "+00:00"))
+    except (KeyError, ValueError):
+        return None
+    seconds = (end - start).total_seconds()
+    return seconds if seconds >= 0 else None
 
 
 LOG_HIDDEN_LEVEL = " DEBUG "
@@ -541,113 +414,210 @@ def _read_log(output_directory: Union[str, Path], run_result: Dict[str, Any]) ->
         return ""
 
 
-def _log_section(log_text: Optional[str]) -> str:
-    """Run log without the per-reading DEBUG lines."""
+def _read_log_lines(log_text: Optional[str]) -> List[str]:
+    """Run log without the per-reading DEBUG lines (those are the readings)."""
     if not log_text:
-        return ""
-    lines = [
-        line for line in log_text.splitlines() if LOG_HIDDEN_LEVEL not in line[:40]
+        return []
+    return [line for line in log_text.splitlines() if LOG_HIDDEN_LEVEL not in line[:40]]
+
+
+def _device_log(lines: Sequence[str], ammeter_type: str) -> List[str]:
+    """The log lines that name this ammeter: they belong to its test."""
+    pattern = re.compile(rf"\b{re.escape(ammeter_type)}\b", re.IGNORECASE)
+    return [line for line in lines if pattern.search(line)]
+
+
+def _statistics_payload(summary: Dict[str, Any]) -> Dict[str, Any]:
+    keys = ("attempts", "passed", "failed", *STATISTIC_KEYS)
+    for key in STATISTIC_KEYS:
+        if summary[key] is not None:
+            _checked_number(summary[key])
+    return {key: summary[key] for key in keys}
+
+
+def _expectation_payload(result: Dict[str, Any]) -> List[Dict[str, Any]]:
+    expectation = result.get("expectation")
+    if not isinstance(expectation, dict):
+        return []
+    return [
+        {
+            "name": str(check["name"]),
+            "ok": bool(check["ok"]),
+            "expected": str(check["expected"]),
+            "actual": str(check["actual"]),
+        }
+        for check in expectation.get("checks", [])
     ]
-    problems = sum(" WARNING " in line[:40] or " ERROR " in line[:40] for line in lines)
-    return (
-        "<section><h2>Run log</h2>"
-        '<p class="muted">Key events of this run: tests, fault plan, every failed '
-        "reading with its reason, and the result per device. Per-reading DEBUG "
-        "lines stay in the log file.</p>"
-        f"<details><summary>Show log ({len(lines)} lines, {problems} warnings "
-        "or errors)</summary>"
-        f'<pre class="log" translate="no">{escape(chr(10).join(lines))}</pre>'
-        "</details></section>"
-    )
 
 
-def _tests_card(run_result: Dict[str, Any]) -> str:
-    scenario = run_result.get("scenario")
-    if isinstance(scenario, dict):
-        return (
-            "<article><span>Unit tests in the project (not run here)</span>"
-            f'<strong>{escape(str(scenario.get("unit_tests_total", "-")))}'
-            "</strong></article>"
-        )
+def _measurement_test(
+    ammeter_type: str,
+    result: Dict[str, Any],
+    runs: Sequence[Dict[str, Any]],
+    log_lines: Sequence[str],
+    charts: bool,
+) -> Dict[str, Any]:
+    """One ammeter's measurement run, shown as a test case with its attachments."""
+    config = runs[-1].get("configuration", {}).get("ammeters", {}).get(ammeter_type, {})
+    records = _measurement_records(result)
+    sampling = result.get("sampling", {})
+    error = result.get("error")
+    history = []
+    for run in reversed(runs):
+        other = run.get("ammeters", {}).get(ammeter_type)
+        if other is not None:
+            history.append(
+                {
+                    "label": _run_label(run),
+                    "latest": run is runs[-1],
+                    "stats": _statistics_payload(_summary(_measurement_records(other))),
+                }
+            )
+    return {
+        "id": f"measurement-{ammeter_type}",
+        "kind": "measurement",
+        "device": ammeter_type,
+        "name": f"{ammeter_type.title()}: measurement run",
+        "status": str(result.get("status", "unknown")).lower(),
+        "duration": _checked_number(sampling["elapsed_seconds"])
+        if sampling.get("elapsed_seconds") is not None
+        else None,
+        "port": config.get("port"),
+        "range": config.get("current_range_a"),
+        "command": config.get("command"),
+        "sampling": {
+            "mode": sampling.get("mode"),
+            "attempts": sampling.get("attempted_count"),
+            "frequency_hz": sampling.get("sampling_frequency_hz"),
+            "measured_rate_hz": sampling.get("actual_sampling_frequency_hz"),
+            "stopped_early": bool(sampling.get("stopped_early")),
+        },
+        "error": str(error.get("message", "Unknown error")) if isinstance(error, dict) else None,
+        "stats": _statistics_payload(_summary(records)),
+        "readings": [
+            {
+                "cycle": record["cycle"],
+                "value": record["value"],
+                "status": record["status"],
+                "seconds": record["seconds"],
+                "fault": record["fault"],
+                "error": str(record["error"].get("message", ""))
+                if isinstance(record["error"], dict)
+                else None,
+            }
+            for record in records
+        ],
+        "expectation": _expectation_payload(result),
+        "figure": _measurement_figure(ammeter_type, runs) if charts else None,
+        "history": history,
+        "log": list(log_lines),
+    }
+
+
+def _unit_tests_payload(run_result: Dict[str, Any]) -> Dict[str, Any]:
     suite = run_result.get("test_suite")
-    if not isinstance(suite, dict):
-        return ""
-    css = "pass-number" if suite.get("status") == "passed" else "fail-number"
-    return (
-        "<article><span>Unit tests passed</span>"
-        f'<strong class="{css}">{suite.get("passed", 0)}/'
-        f'{suite.get("total", 0)}</strong></article>'
-    )
-
-
-def _test_suite_section(run_result: Dict[str, Any]) -> str:
-    suite = run_result.get("test_suite")
-    if _is_scenario(run_result):
-        return (
-            "<section><h2>Automated tests</h2>"
-            '<p class="muted">The unit tests check the code, not scripted data, '
-            "so they are not part of a scenario run. Their results are in the "
-            "report of the real run (<code translate=\"no\">latest.html</code>)."
-            "</p></section>"
-        )
-    if not isinstance(suite, dict):
-        return (
-            "<section><h2>Automated tests</h2>"
-            '<p class="muted">The unit tests were not run for this report. '
-            "<code translate=\"no\">python -m examples.run_tests</code> runs them and includes "
-            "the results here.</p></section>"
-        )
-    rows = []
-    for key, entry in suite.get("by_requirement", {}).items():
-        state = "passed" if not entry["failed"] else "failed"
-        rows.append(
-            f"<tr><th scope=\"row\">{escape(key)}</th>"
-            f"<td>{escape(str(entry['title']))}</td><td>{entry['total']}</td>"
-            f"<td>{entry['passed']}</td><td>{entry['failed']}</td>"
-            f'<td><span class="status {state}">{state.title()}</span></td></tr>'
-        )
-    test_rows = []
+    if _is_scenario(run_result) or not isinstance(suite, dict):
+        return {"ran": False, "tests": [], "requirements": {}}
+    requirements = {
+        key: entry["title"] for key, entry in suite.get("by_requirement", {}).items()
+    }
+    tests = []
     for test in suite.get("tests", []):
-        message = (
-            f"<pre>{escape(str(test['message']))}</pre>"
-            if test.get("status") == "failed" and test.get("message")
-            else ""
+        requirement = test.get("requirement") or "other"
+        tests.append(
+            {
+                "id": str(test.get("id", "")),
+                "kind": "unit",
+                "name": str(test.get("description", "")),
+                "method": str(test.get("name", "")),
+                "group": str(test.get("group", "")),
+                "requirement": requirement,
+                "requirement_title": requirements.get(requirement, ""),
+                "status": str(test.get("status", "unknown")),
+                "duration": test.get("duration_seconds"),
+                "message": test.get("message"),
+                "devices": test.get("devices") or {},
+            }
         )
-        status = escape(str(test.get("status", "unknown")))
-        test_rows.append(
-            f"<tr><td>{escape(str(test.get('requirement') or '-'))}</td>"
-            f"<td>{escape(str(test.get('group', '')))}</td>"
-            f"<td>{escape(str(test.get('description', '')))}{message}</td>"
-            f'<td><span class="status {status}">{status.title()}</span></td>'
-            f"<td>{test.get('duration_seconds', 0):.3f} s</td></tr>"
-        )
-    failed = suite.get("failed", 0)
-    return (
-        "<section><h2>Automated tests</h2>"
-        f"<p><span class=\"status {escape(str(suite.get('status', 'unknown')))}\">"
-        f"{escape(str(suite.get('status', 'unknown')).title())}</span> "
-        f"{suite.get('passed', 0)} of {suite.get('total', 0)} tests passed, "
-        f"{failed} failed, {suite.get('skipped', 0)} skipped, in "
-        f"{suite.get('duration_seconds', 0):.2f} seconds. Tests that use the "
-        "real emulators are in the group LiveEmulatorTests.</p>"
-        '<div class="table-wrap"><table><thead><tr><th>Requirement</th>'
-        "<th>What it covers</th><th>Tests</th><th>Passed</th><th>Failed</th>"
-        "<th>Result</th></tr></thead><tbody>"
-        + "".join(rows)
-        + "</tbody></table></div>"
-        f"<details{' open' if failed else ''}><summary>All tests "
-        f"({suite.get('total', 0)})</summary>"
-        '<div class="table-wrap"><table><thead><tr><th>Req.</th><th>Group</th>'
-        "<th>Test</th><th>Result</th><th>Time</th></tr></thead><tbody>"
-        + "".join(test_rows)
-        + "</tbody></table></div></details></section>"
-    )
+    return {
+        "ran": True,
+        "status": suite.get("status"),
+        "duration": suite.get("duration_seconds"),
+        "requirements": requirements,
+        "tests": tests,
+    }
+
+
+def build_report_data(
+    run_result: Dict[str, Any],
+    selected_runs: Sequence[Dict[str, Any]],
+    log_text: Optional[str],
+    json_href: Optional[str],
+) -> Dict[str, Any]:
+    """Everything the report page shows, as plain JSON-able data."""
+    scenario = run_result.get("scenario")
+    log_lines = _read_log_lines(log_text)
+    charts = _charts_enabled(run_result)
+    measurements = []
+    for ammeter_type in AMMETER_ORDER:
+        result = run_result.get("ammeters", {}).get(ammeter_type)
+        if result is not None:
+            measurements.append(
+                _measurement_test(
+                    ammeter_type, result, selected_runs, _device_log(log_lines, ammeter_type), charts
+                )
+            )
+    error = run_result.get("error")
+    return {
+        "run": {
+            "id": _run_id(run_result),
+            "status": str(run_result.get("status", "unknown")).lower(),
+            "started": _format_time(run_result.get("started_at")),
+            "finished": _format_time(run_result.get("finished_at")),
+            "duration_seconds": _duration_seconds(run_result),
+            "sampling_plan": _sampling_description(run_result),
+            "runs_in_graphs": len(selected_runs),
+            "log_file": run_result.get("log_file") or None,
+            "json_href": json_href,
+            "error": str(error.get("message", "Unknown error")) if isinstance(error, dict) else None,
+            "scenario": {
+                "name": str(scenario.get("name", "")),
+                "seed": scenario.get("seed", 0),
+                "description": str(scenario.get("description") or ""),
+                "expectations_met": scenario.get("expectations_met"),
+                "unit_tests_total": scenario.get("unit_tests_total"),
+            }
+            if isinstance(scenario, dict)
+            else None,
+        },
+        "measurements": measurements,
+        "unit_tests": _unit_tests_payload(run_result),
+        "log": log_lines,
+        "settings": {
+            "metrics": [
+                {"key": key, "label": METRIC_LABELS[key]} for key in _report_metrics(run_result)
+            ],
+            "cv_warning_percent": CV_WARNING_PERCENT,
+            "trend_window": TREND_WINDOW,
+            "charts": charts,
+            "plotly": go is not None,
+        },
+    }
+
+
+def _json_for_html(data: Any) -> str:
+    return json.dumps(data, allow_nan=False).replace("<", "\\u003c")
+
+
+def _asset(name: str) -> str:
+    return (ASSETS_DIRECTORY / name).read_text(encoding="utf-8")
 
 
 def render_run_report(
     run_result: Dict[str, Any],
     comparison_runs: Optional[Sequence[Dict[str, Any]]] = None,
     log_text: Optional[str] = None,
+    json_href: Optional[str] = None,
 ) -> str:
     run_id = _run_id(run_result)
     comparison_by_id = {_run_id(run): run for run in comparison_runs or []}
@@ -656,173 +626,18 @@ def render_run_report(
         comparison_by_id.values(), key=lambda run: str(run.get("started_at", ""))
     )
     selected_runs = other_runs[-(MAX_COMPARISON_RUNS - 1) :] + [run_result]
-
+    data = build_report_data(run_result, selected_runs, log_text, json_href)
     scenario = _is_scenario(run_result)
-    metrics = _report_metrics(run_result)
-    charts = _charts_enabled(run_result)
-    ammeters = run_result.get("ammeters", {})
-    summary_rows = []
-    detail_sections = []
-    counts = _outcome_counts(run_result)
-    device_counts = {"passed": 0, "failed": 0}
-
-    for ammeter_type in AMMETER_ORDER:
-        result = ammeters.get(ammeter_type)
-        if result is None:
-            summary_rows.append(
-                f"<tr><th scope=\"row\">{escape(ammeter_type.title())}</th>"
-                "<td>Not run</td>"
-                + "<td>0</td>" * 3
-                + "<td>N/A</td>" * len(metrics)
-                + ("<td>-</td>" if scenario else "")
-                + "</tr>"
-            )
-            continue
-
-        raw_status = str(result.get("status", "unknown")).lower()
-        status = escape(raw_status.title())
-        if raw_status in device_counts:
-            device_counts[raw_status] += 1
-        sampling = result.get("sampling", {})
-        records = _measurement_records(result)
-        summary = _summary(records)
-        summary_rows.append(
-            f"<tr><th scope=\"row\">{escape(ammeter_type.title())}</th>"
-            f"<td><span class=\"status {status.lower()}\">{status}</span></td>"
-            f"<td>{summary['attempts']}</td><td>{summary['passed']}</td>"
-            f"<td>{summary['failed']}</td>"
-            f"{_statistics_cells(summary, metrics)}"
-            f"{_expected_cell(result) if scenario else ''}</tr>"
-        )
-
-        error = result.get("error")
-        error_html = ""
-        if isinstance(error, dict):
-            message = escape(str(error.get("message", "Unknown error")))
-            error_html = f'<p class="error"><strong>Problem:</strong> {message}</p>'
-        sampling_details = (
-            f"{summary['attempts']} attempts in "
-            f"{_format_number(sampling.get('elapsed_seconds'))} seconds"
-        )
-        actual_frequency = sampling.get("actual_sampling_frequency_hz")
-        if actual_frequency is not None:
-            sampling_details += (
-                f"; measured rate {_format_number(actual_frequency)} readings/second"
-            )
-        detail_sections.append(
-            f'<section class="device" id="{escape(ammeter_type)}">'
-            f"<h2>{escape(ammeter_type.title())}</h2>"
-            f'<p><span class="status {status.lower()}">{status}</span> '
-            f"{escape(sampling_details)}</p>"
-            f"{error_html}"
-            f"{_measurement_chart(ammeter_type, selected_runs) if charts else ''}"
-            f"{_failure_details(records)}"
-            f"{_run_comparison_table(ammeter_type, selected_runs, metrics)}"
-            "</section>"
-        )
-
-    overall_error = ""
-    error = run_result.get("error")
-    if isinstance(error, dict):
-        overall_error = (
-            '<p class="error"><strong>Startup problem:</strong> '
-            f"{escape(str(error.get('message', 'Unknown error')))}</p>"
-        )
-
-    summary_table = (
-        '<div class="table-wrap"><table><thead><tr><th>Device</th>'
-        "<th>Status</th><th>Attempts</th><th>Passed</th><th>Failed</th>"
-        + _metric_headers(metrics, "A")
-        + ('<th class="scenario-only">Expected</th>' if scenario else "")
-        + "</tr></thead><tbody>" + "".join(summary_rows) + "</tbody></table></div>"
-    )
-    cv_help = (
-        '<p class="muted"><b>CV</b> (coefficient of variation) is the standard '
-        "deviation as a percentage of the mean. It makes consistency comparable "
-        "between ammeters whose currents differ by orders of magnitude: the "
-        "lower, the more consistent. It describes spread, not accuracy.</p>"
-        if "coefficient_of_variation_percent" in metrics
-        else ""
-    )
-    overall = escape(str(run_result.get("status", "unknown")).lower())
-    title = "Scenario run (simulated)" if scenario else "Latest run"
-    status_help = (
-        "Passed means every device behaved as the scenario expected."
-        if scenario
-        else "A device fails when any reading fails: invalid reply, "
-        "out-of-range value or connection error."
-    )
-    graph_help = (
-        f"""
-          <section>
-            <h2>How to read the graphs</h2>
-            <ul>
-              <li><span class="legend-pass">Green circles</span> passed the
-                range check; <span class="legend-fail">red crosses</span>
-                failed (no reply, bad reply, out-of-range value, connection
-                error).</li>
-              <li>The dashed line is the mean of passed readings and the
-                shaded band is one standard deviation around it: a narrow band
-                means consistent readings.</li>
-              <li>The blue line is a moving average of the last
-                {TREND_WINDOW} passed readings (shorter for the first few
-                points). It smooths noise; it does not forecast.</li>
-              <li>With several runs selected, earlier runs appear as thin
-                colored lines and the comparison table lists every run.</li>
-            </ul>
-            <p class="note">Readings come from randomized emulators, not from
-              physical equipment, so they say nothing about physical
-              accuracy.</p>
-          </section>
-        """
-        if charts
-        else ""
+    body = Template(_asset("report.html")).substitute(
+        translation=_translation_widget(run_result),
+        run_short=escape(run_id[:8]),
+        data=_json_for_html(data),
     )
     return _page(
         f"Ammeter run {run_id}",
         "scenario" if scenario else "",
-        f"""
-        <header>
-          {_translation_widget(run_result)}
-          <p class="eyebrow">Ammeter measurement report</p>
-          <h1>{title}</h1>
-          <p><span class="status {overall}">{overall.title()}</span>
-            <span class="muted">{status_help}</span></p>
-          <div class="headline-counts">
-            <article><span>Readings passed</span>
-              <strong class="pass-number">{counts['passed']}</strong></article>
-            <article><span>Failures</span>
-              <strong class="fail-number">{counts['failed']}</strong></article>
-            <article><span>Devices passed</span>
-              <strong class="pass-number">{device_counts['passed']}</strong></article>
-            <article><span>Devices failed</span>
-              <strong class="fail-number">{device_counts['failed']}</strong></article>
-            {_tests_card(run_result)}
-          </div>
-          <p><strong>Run ID:</strong> <code translate="no">{escape(run_id)}</code>
-            &middot; <strong>Started (UTC):</strong>
-            {escape(_format_time(run_result.get('started_at')))}
-            {_log_note(run_result)}</p>
-          {_scenario_note(run_result)}
-          <p><strong>Sampling plan:</strong>
-            {escape(_sampling_description(run_result))}
-            &middot; <strong>Runs in graphs:</strong> {len(selected_runs)}</p>
-          {overall_error}
-        </header>
-        <main>
-          <section>
-            <h2>Results per device</h2>
-            <p class="muted">Statistics use passed readings only. Currents are
-              in amperes (A). Each device has its own vertical scale.</p>
-            {summary_table}
-            {cv_help}
-          </section>
-          {graph_help}
-          {''.join(detail_sections)}
-          {_test_suite_section(run_result)}
-          {_log_section(log_text)}
-        </main>
-        """,
+        body,
+        with_plotly=data["settings"]["charts"] and go is not None,
     )
 
 
@@ -849,83 +664,38 @@ def _translation_widget(run_result: Dict[str, Any]) -> str:
     return TRANSLATION_WIDGET if analysis.get("translation_widget") is True else ""
 
 
-def _page(title: str, theme: str, body: str) -> str:
-    plotly_library = get_plotlyjs() if go is not None else ""
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{escape(title)}</title>
-  <style>
-    *, *::before, *::after {{ box-sizing: border-box; }}
-    :root {{ color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #f4f4f5; }}
-    body {{ margin: 0; background: #090a0c; line-height: 1.55; }}
-    header, main {{ max-width: 1180px; margin: auto; padding: 28px; }}
-    header {{ background: #0e1013; border-bottom: 1px solid #292c31; }}
-    main {{ display: grid; gap: 18px; }}
-    section {{ min-width: 0; background: #141619; border: 1px solid #292c31; border-radius: 16px; padding: 22px; box-shadow: 0 12px 30px #0005; }}
-    h1, h2, h3 {{ line-height: 1.2; letter-spacing: -.02em; }}
-    h1 {{ font-size: clamp(2rem, 5vw, 3rem); margin: 8px 0 18px; }}
-    h2 {{ font-size: 1.4rem; }}
-    .eyebrow {{ color: #a1a1aa; font-size: .82rem; letter-spacing: .12em; text-transform: uppercase; }}
-    .scenario-badge {{ position: fixed; top: 12px; right: 12px; z-index: 10; background: #7c3aed; color: #fff; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 8px 16px; border-radius: 999px; box-shadow: 0 6px 18px #0008; }}
-    .scenario-only {{ background: #3b2273; color: #ede9fe; }}
-    td.scenario-only {{ border-left: 2px solid #a78bfa; }}
-    .simulation-note {{ border-left: 3px solid #a78bfa; padding: 10px 14px; background: #2a1a4d; color: #ede9fe; }}
-    pre.log {{ color: #d4d4d8; max-height: 480px; overflow: auto; }}
-    .headline-counts {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }}
-    .headline-counts article {{ display: grid; gap: 4px; padding: 14px 16px; border: 1px solid #30343a; border-radius: 12px; background: #171a1e; }}
-    .headline-counts span {{ color: #a1a1aa; font-size: .86rem; }}
-    .headline-counts strong {{ font-size: 1.8rem; }}
-    .pass-number {{ color: #4ade80; }}
-    pre {{ white-space: pre-wrap; color: #fecaca; font-size: .8rem; }}
-    .status.skipped {{ color: #d4d4d8; background: #27272a; border-color: #52525b; }}
-    .muted {{ color: #a1a1aa; font-size: .92rem; }}
-    .fail-number {{ color: #f87171; }}
-    .table-wrap {{ width: 100%; max-width: 100%; overflow-x: auto; }}
-    table {{ width: 100%; border-collapse: collapse; }}
-    th, td {{ border-bottom: 1px solid #30343a; padding: 11px 12px; text-align: left; white-space: nowrap; }}
-    th {{ color: #d4d4d8; background: #1b1e22; font-size: .9rem; }}
-    .status {{ display: inline-block; border: 1px solid transparent; border-radius: 999px; padding: 3px 11px; font-weight: 700; }}
-    .status.passed {{ color: #86efac; background: #14532d55; border-color: #166534; }}
-    .status.failed {{ color: #fca5a5; background: #7f1d1d55; border-color: #991b1b; }}
-    .status.unknown {{ color: #d4d4d8; background: #27272a; border-color: #52525b; }}
-    .chart-figure {{ margin: 12px 0 20px; }}
-    .plotly-graph-div {{ width: 100%; max-width: 100%; }}
-    figcaption {{ color: #a1a1aa; font-size: .92rem; margin-top: 8px; }}
-    .legend-pass {{ color: #4ade80; font-weight: 700; }}
-    .legend-fail {{ color: #f87171; font-weight: 700; }}
-    .statistics-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }}
-    .outcome-statistics {{ padding: 14px; border: 1px solid #30343a; border-radius: 12px; }}
-    .outcome-statistics h3 {{ display: flex; justify-content: space-between; }}
-    .outcome-statistics p, .empty {{ color: #a1a1aa; }}
-    details {{ margin: 16px 0; border: 1px solid #4b262a; border-radius: 10px; padding: 12px; background: #211416; }}
-    summary {{ color: #fca5a5; font-weight: 700; cursor: pointer; }}
-    .note {{ border-left: 3px solid #a1a1aa; padding: 10px 14px; background: #1b1e22; color: #d4d4d8; }}
-    .error {{ color: #fecaca; background: #450a0a; padding: 12px 14px; border-radius: 10px; }}
-    .empty {{ font-style: italic; }}
-    .glossary {{ display: grid; grid-template-columns: minmax(150px, 1fr) 3fr; gap: 9px 16px; }}
-    .glossary dt {{ font-weight: 700; color: #e4e4e7; }}
-    .glossary dd {{ margin: 0; }}
-    code {{ overflow-wrap: anywhere; color: #d4d4d8; }}
-    @media (max-width: 720px) {{
-      header, main {{ padding: 16px; }}
-      section {{ padding: 16px; }}
-      .headline-counts {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-      .statistics-grid {{ grid-template-columns: 1fr; }}
-      .glossary {{ grid-template-columns: 1fr; }}
-      .glossary dd {{ margin-bottom: 8px; }}
-    }}
-  </style>
-  {('<script type="text/javascript">' + plotly_library + '</script>') if plotly_library else ''}
-</head>
-<body class="{theme}">
-{'<div class="scenario-badge" translate="no">Scenario run</div>' if theme == 'scenario' else ''}
-{body}
-</body>
-</html>
-"""
+def _page(title: str, theme: str, body: str, with_plotly: bool = False) -> str:
+    # The charts library is a shared file next to the report, not copied into
+    # every report: see `generate_report`. If it is missing, a notice appears.
+    plotly_script = (
+        f'<script src="{PLOTLY_FILE}" '
+        "onerror=\"document.body.classList.add('no-plotly')\"></script>"
+        if with_plotly
+        else ""
+    )
+    return Template(_asset("page.html")).substitute(
+        title=escape(title),
+        theme=escape(theme),
+        css=_asset("report.css"),
+        js=_asset("report.js"),
+        plotly_script=plotly_script,
+        badge=(
+            '<div class="scenario-badge" translate="no">Scenario run</div>'
+            if theme == "scenario"
+            else ""
+        ),
+        body=body,
+    )
+
+
+def _write_plotly(html_directory: Path) -> None:
+    """Write the offline charts library once; every report in the folder shares it."""
+    if get_plotlyjs is None:
+        return
+    library = get_plotlyjs()
+    target = html_directory / PLOTLY_FILE
+    if not target.is_file() or target.read_text(encoding="utf-8") != library:
+        target.write_text(library, encoding="utf-8")
 
 
 def generate_report(
@@ -949,12 +719,16 @@ def generate_report(
     html_directory = _html_directory(output_directory)
     html_directory.mkdir(parents=True, exist_ok=True)
     report_path = html_directory / ("latest_scenario.html" if scripted else "latest.html")
+    json_file = html_directory.parent / "json" / f"{run_id}.json"
     report_path.write_text(
         render_run_report(
             run_result,
             comparison_runs,
             _read_log(output_directory, run_result),
+            json_href=f"../json/{json_file.name}" if json_file.is_file() else None,
         ),
         encoding="utf-8",
     )
+    if _charts_enabled(run_result):
+        _write_plotly(html_directory)
     return report_path

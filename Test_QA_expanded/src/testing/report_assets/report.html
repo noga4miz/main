@@ -1,0 +1,34 @@
+<div class="app">
+  <aside class="side">
+    <div class="brand">Ammeter QA<small>Run <span translate="no">$run_short</span></small></div>
+    <nav id="nav">
+      <a data-page="overview" class="on">Overview</a>
+      <a data-page="suites">Suites</a>
+      <a data-page="graphs">Graphs</a>
+      <a data-page="log">Run log</a>
+    </nav>
+    <div class="side-foot">$translation</div>
+  </aside>
+  <main>
+    <p class="no-plotly-note error">The graphs need <code>plotly.min.js</code> in the same
+      folder as this report. All numbers are in the tables.</p>
+    <section class="page on" id="page-overview"></section>
+    <section class="page" id="page-suites">
+      <div class="tree">
+        <div class="tools">
+          <input id="search" type="search" placeholder="Search tests" aria-label="Search tests">
+          <select id="group-mode" aria-label="Group tests">
+            <option value="device">Group by: ammeter</option>
+            <option value="requirement">Group by: requirement</option>
+          </select>
+          <div class="chips" id="chips"></div>
+        </div>
+        <div class="nodes" id="nodes"></div>
+      </div>
+      <div class="detail" id="detail"></div>
+    </section>
+    <section class="page" id="page-graphs"></section>
+    <section class="page" id="page-log"></section>
+  </main>
+</div>
+<script type="application/json" id="report-data">$data</script>
