@@ -1,0 +1,46 @@
+testing:
+  sampling:
+    mode: count
+    measurements_count: 50
+    total_duration_seconds: null
+    sampling_frequency_hz: null
+  # Seconds the client waits for a reply before the reading counts as failed.
+  request_timeout_seconds: 2.0
+  # Stop sampling a device after this many failed requests in a row; null
+  # never stops early.
+  max_consecutive_failures: 5
+
+ammeters:
+  greenlee:
+    port: 5000
+    command: "MEASURE_GREENLEE -get_measurement"
+    current_range_a: [0.01, 100.0]
+  entes:
+    port: 5001
+    command: "MEASURE_ENTES -get_data"
+    current_range_a: [5.0, 200.0]
+  circutor:
+    port: 5002
+    command: "MEASURE_CIRCUTOR -get_measurement -current"
+    current_range_a: [0.001, 0.1]
+
+analysis:
+  # Columns of the report tables. The five required statistics must be listed;
+  # coefficient_of_variation_percent is optional.
+  statistical_metrics:
+    - mean
+    - median
+    - standard_deviation
+    - minimum
+    - maximum
+    - coefficient_of_variation_percent
+  # true adds a language picker (Google Website Translator) to the report; it
+  # needs internet and sends the page text to Google when a language is chosen.
+  translation_widget: false
+  visualization:
+    # false: tables only, no graphs
+    enabled: true
+    history_runs_to_compare: 1
+
+result_management:
+  output_directory: results

@@ -1,0 +1,1117 @@
+{
+  "schema_version": 5,
+  "run_id": "6a28b90a-5dee-4377-a1ce-2b2f5756f9b1",
+  "started_at": "2026-12-17T10:11:54.767905Z",
+  "finished_at": "2026-12-17T10:12:00.323811Z",
+  "configuration": {
+    "testing": {
+      "sampling": {
+        "mode": "count",
+        "measurements_count": 50,
+        "total_duration_seconds": null,
+        "sampling_frequency_hz": 20
+      },
+      "request_timeout_seconds": 0.5,
+      "max_consecutive_failures": 5
+    },
+    "ammeters": {
+      "greenlee": {
+        "port": 5000,
+        "command": "MEASURE_GREENLEE -get_measurement",
+        "current_range_a": [
+          0.01,
+          100.0
+        ]
+      },
+      "entes": {
+        "port": 5001,
+        "command": "MEASURE_ENTES -get_data",
+        "current_range_a": [
+          5.0,
+          200.0
+        ]
+      },
+      "circutor": {
+        "port": 5002,
+        "command": "MEASURE_CIRCUTOR -get_measurement -current",
+        "current_range_a": [
+          0.001,
+          0.1
+        ]
+      }
+    },
+    "analysis": {
+      "statistical_metrics": [
+        "mean",
+        "median",
+        "standard_deviation",
+        "minimum",
+        "maximum",
+        "coefficient_of_variation_percent"
+      ],
+      "translation_widget": true,
+      "visualization": {
+        "enabled": true,
+        "history_runs_to_compare": 2
+      }
+    },
+    "result_management": {
+      "output_directory": "sample_results"
+    }
+  },
+  "ammeters": {
+    "greenlee": {
+      "ammeter_type": "greenlee",
+      "status": "failed",
+      "sampling": {
+        "mode": "count",
+        "requested_count": 50,
+        "total_duration_seconds": null,
+        "sampling_frequency_hz": 20,
+        "collected_count": 47,
+        "attempted_count": 50,
+        "elapsed_seconds": 2.4512442680133972,
+        "actual_sampling_frequency_hz": 19.99086194850602,
+        "stopped_early": false
+      },
+      "measurements": [
+        {
+          "cycle": 1,
+          "value": 2.575455234960277,
+          "status": "passed",
+          "sample_time_seconds": 9.706700802780688e-05,
+          "error": null
+        },
+        {
+          "cycle": 2,
+          "value": 49.906601812813086,
+          "status": "passed",
+          "sample_time_seconds": 0.05061681900406256,
+          "error": null
+        },
+        {
+          "cycle": 3,
+          "value": 31.00441458134463,
+          "status": "passed",
+          "sample_time_seconds": 0.10085834001074545,
+          "error": null
+        },
+        {
+          "cycle": 4,
+          "value": 77.80175505159451,
+          "status": "passed",
+          "sample_time_seconds": 0.1510054180107545,
+          "error": null
+        },
+        {
+          "cycle": 5,
+          "value": 6.283447777194152,
+          "status": "passed",
+          "sample_time_seconds": 0.20086159300990403,
+          "error": null
+        },
+        {
+          "cycle": 6,
+          "value": 97.78743297548297,
+          "status": "passed",
+          "sample_time_seconds": 0.25095958000747487,
+          "error": null
+        },
+        {
+          "cycle": 7,
+          "value": 77.29289428797138,
+          "status": "passed",
+          "sample_time_seconds": 0.3009283350111218,
+          "error": null
+        },
+        {
+          "cycle": 8,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 0.3507584500039229,
+          "error": {
+            "type": "ConnectionError",
+            "message": "Ammeter on port 5000 returned no data"
+          },
+          "scenario_fault": "empty_response"
+        },
+        {
+          "cycle": 9,
+          "value": 38.275393737236314,
+          "status": "passed",
+          "sample_time_seconds": 0.4008654120116262,
+          "error": null
+        },
+        {
+          "cycle": 10,
+          "value": 91.83468383737241,
+          "status": "passed",
+          "sample_time_seconds": 0.45090346901270095,
+          "error": null
+        },
+        {
+          "cycle": 11,
+          "value": 15.458520858745773,
+          "status": "passed",
+          "sample_time_seconds": 0.5007150540041039,
+          "error": null
+        },
+        {
+          "cycle": 12,
+          "value": 33.97994186191053,
+          "status": "passed",
+          "sample_time_seconds": 0.5507331560074817,
+          "error": null
+        },
+        {
+          "cycle": 13,
+          "value": 94.75952291036737,
+          "status": "passed",
+          "sample_time_seconds": 0.6007779730134644,
+          "error": null
+        },
+        {
+          "cycle": 14,
+          "value": 95.97467175254364,
+          "status": "passed",
+          "sample_time_seconds": 0.651033214002382,
+          "error": null
+        },
+        {
+          "cycle": 15,
+          "value": 53.922952711112224,
+          "status": "passed",
+          "sample_time_seconds": 0.7009354040055769,
+          "error": null
+        },
+        {
+          "cycle": 16,
+          "value": 25.496100073230856,
+          "status": "passed",
+          "sample_time_seconds": 0.7511771600111388,
+          "error": null
+        },
+        {
+          "cycle": 17,
+          "value": 49.30721983377845,
+          "status": "passed",
+          "sample_time_seconds": 0.800952560006408,
+          "error": null
+        },
+        {
+          "cycle": 18,
+          "value": 43.56816888627607,
+          "status": "passed",
+          "sample_time_seconds": 0.8509224600129528,
+          "error": null
+        },
+        {
+          "cycle": 19,
+          "value": 56.49718583697657,
+          "status": "passed",
+          "sample_time_seconds": 0.90065389200754,
+          "error": null
+        },
+        {
+          "cycle": 20,
+          "value": 150.0,
+          "status": "failed",
+          "sample_time_seconds": 0.9503809170128079,
+          "error": {
+            "type": "ValueError",
+            "message": "Measurement 150.0 A is outside the configured range 0.01..100.0 A"
+          },
+          "scenario_fault": "out_of_range"
+        },
+        {
+          "cycle": 21,
+          "value": 150.0,
+          "status": "failed",
+          "sample_time_seconds": 1.0004117830103496,
+          "error": {
+            "type": "ValueError",
+            "message": "Measurement 150.0 A is outside the configured range 0.01..100.0 A"
+          },
+          "scenario_fault": "out_of_range"
+        },
+        {
+          "cycle": 22,
+          "value": 66.93668645415322,
+          "status": "passed",
+          "sample_time_seconds": 1.0512476120056817,
+          "error": null
+        },
+        {
+          "cycle": 23,
+          "value": 63.74913013872667,
+          "status": "passed",
+          "sample_time_seconds": 1.1007526890025474,
+          "error": null
+        },
+        {
+          "cycle": 24,
+          "value": 69.95883675407391,
+          "status": "passed",
+          "sample_time_seconds": 1.15064691400039,
+          "error": null
+        },
+        {
+          "cycle": 25,
+          "value": 6.863049570701768,
+          "status": "passed",
+          "sample_time_seconds": 1.200798707010108,
+          "error": null
+        },
+        {
+          "cycle": 26,
+          "value": 37.60004727564085,
+          "status": "passed",
+          "sample_time_seconds": 1.2510027150128735,
+          "error": null
+        },
+        {
+          "cycle": 27,
+          "value": 27.278589188966823,
+          "status": "passed",
+          "sample_time_seconds": 1.3009836460114457,
+          "error": null
+        },
+        {
+          "cycle": 28,
+          "value": 33.84497033633903,
+          "status": "passed",
+          "sample_time_seconds": 1.350985267010401,
+          "error": null
+        },
+        {
+          "cycle": 29,
+          "value": 88.35667817049367,
+          "status": "passed",
+          "sample_time_seconds": 1.4011409020022256,
+          "error": null
+        },
+        {
+          "cycle": 30,
+          "value": 50.9339022889021,
+          "status": "passed",
+          "sample_time_seconds": 1.4506595070124604,
+          "error": null
+        },
+        {
+          "cycle": 31,
+          "value": 36.16164586382356,
+          "status": "passed",
+          "sample_time_seconds": 1.5009740110108396,
+          "error": null
+        },
+        {
+          "cycle": 32,
+          "value": 24.119244557211786,
+          "status": "passed",
+          "sample_time_seconds": 1.5507440690125804,
+          "error": null
+        },
+        {
+          "cycle": 33,
+          "value": 69.23623919375096,
+          "status": "passed",
+          "sample_time_seconds": 1.60074619500665,
+          "error": null
+        },
+        {
+          "cycle": 34,
+          "value": 94.95764455160456,
+          "status": "passed",
+          "sample_time_seconds": 1.6506784360099118,
+          "error": null
+        },
+        {
+          "cycle": 35,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 1.7005487860005815,
+          "error": {
+            "type": "TimeoutError",
+            "message": "timed out"
+          },
+          "scenario_fault": "timeout"
+        },
+        {
+          "cycle": 36,
+          "value": 94.4759883105899,
+          "status": "passed",
+          "sample_time_seconds": 1.7509728570003062,
+          "error": null
+        },
+        {
+          "cycle": 37,
+          "value": 50.44165659665831,
+          "status": "passed",
+          "sample_time_seconds": 1.8006924420042196,
+          "error": null
+        },
+        {
+          "cycle": 38,
+          "value": 78.67800621017973,
+          "status": "passed",
+          "sample_time_seconds": 1.850857827012078,
+          "error": null
+        },
+        {
+          "cycle": 39,
+          "value": 20.07651592630382,
+          "status": "passed",
+          "sample_time_seconds": 1.901352612010669,
+          "error": null
+        },
+        {
+          "cycle": 40,
+          "value": 4.315200620560902,
+          "status": "passed",
+          "sample_time_seconds": 1.9504775250097737,
+          "error": null
+        },
+        {
+          "cycle": 41,
+          "value": 80.0490810479601,
+          "status": "passed",
+          "sample_time_seconds": 2.0009671340085333,
+          "error": null
+        },
+        {
+          "cycle": 42,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 2.0506209200102603,
+          "error": {
+            "type": "TimeoutError",
+            "message": "timed out"
+          },
+          "scenario_fault": "timeout"
+        },
+        {
+          "cycle": 43,
+          "value": 92.94910194236498,
+          "status": "passed",
+          "sample_time_seconds": 2.1005232900060946,
+          "error": null
+        },
+        {
+          "cycle": 44,
+          "value": 24.05973101422466,
+          "status": "passed",
+          "sample_time_seconds": 2.150565035000909,
+          "error": null
+        },
+        {
+          "cycle": 45,
+          "value": 87.20394552729893,
+          "status": "passed",
+          "sample_time_seconds": 2.2014529910084093,
+          "error": null
+        },
+        {
+          "cycle": 46,
+          "value": 71.24046997244595,
+          "status": "passed",
+          "sample_time_seconds": 2.2507467399991583,
+          "error": null
+        },
+        {
+          "cycle": 47,
+          "value": 98.32566192984416,
+          "status": "passed",
+          "sample_time_seconds": 2.30141375400126,
+          "error": null
+        },
+        {
+          "cycle": 48,
+          "value": 34.62083014918227,
+          "status": "passed",
+          "sample_time_seconds": 2.350761172012426,
+          "error": null
+        },
+        {
+          "cycle": 49,
+          "value": 37.6150598001018,
+          "status": "passed",
+          "sample_time_seconds": 2.400876842002617,
+          "error": null
+        },
+        {
+          "cycle": 50,
+          "value": 42.16291712334085,
+          "status": "passed",
+          "sample_time_seconds": 2.451216990011744,
+          "error": null
+        }
+      ],
+      "statistics": {
+        "passed": {
+          "count": 45,
+          "numeric_count": 45,
+          "mean": 53.9541598785857,
+          "median": 50.44165659665831,
+          "standard_deviation": 29.38370474885022,
+          "minimum": 2.575455234960277,
+          "maximum": 98.32566192984416,
+          "coefficient_of_variation_percent": 54.46049908843554
+        },
+        "failed": {
+          "count": 5,
+          "numeric_count": 2,
+          "mean": 150.0,
+          "median": 150.0,
+          "standard_deviation": 0.0,
+          "minimum": 150.0,
+          "maximum": 150.0,
+          "coefficient_of_variation_percent": 0.0
+        }
+      },
+      "error": null,
+      "expectation": {
+        "ok": true,
+        "checks": [
+          {
+            "name": "status",
+            "expected": "failed",
+            "actual": "failed",
+            "ok": true
+          },
+          {
+            "name": "attempts",
+            "expected": 50,
+            "actual": 50,
+            "ok": true
+          },
+          {
+            "name": "passed",
+            "expected": 45,
+            "actual": 45,
+            "ok": true
+          },
+          {
+            "name": "failed",
+            "expected": 5,
+            "actual": 5,
+            "ok": true
+          },
+          {
+            "name": "stopped_early",
+            "expected": false,
+            "actual": false,
+            "ok": true
+          }
+        ]
+      }
+    },
+    "entes": {
+      "ammeter_type": "entes",
+      "status": "failed",
+      "sampling": {
+        "mode": "count",
+        "requested_count": 50,
+        "total_duration_seconds": null,
+        "sampling_frequency_hz": 20,
+        "collected_count": 9,
+        "attempted_count": 14,
+        "elapsed_seconds": 0.6505091119906865,
+        "actual_sampling_frequency_hz": 19.990862115492465,
+        "stopped_early": true
+      },
+      "measurements": [
+        {
+          "cycle": 1,
+          "value": 182.69023122520204,
+          "status": "passed",
+          "sample_time_seconds": 0.00017496799409855157,
+          "error": null
+        },
+        {
+          "cycle": 2,
+          "value": 141.67997208846253,
+          "status": "passed",
+          "sample_time_seconds": 0.050934275990584865,
+          "error": null
+        },
+        {
+          "cycle": 3,
+          "value": 55.56407714704391,
+          "status": "passed",
+          "sample_time_seconds": 0.10112332299468108,
+          "error": null
+        },
+        {
+          "cycle": 4,
+          "value": 72.8786152120907,
+          "status": "passed",
+          "sample_time_seconds": 0.15067531699605752,
+          "error": null
+        },
+        {
+          "cycle": 5,
+          "value": 8.49966955625904,
+          "status": "passed",
+          "sample_time_seconds": 0.20092979799665045,
+          "error": null
+        },
+        {
+          "cycle": 6,
+          "value": 190.47016647387946,
+          "status": "passed",
+          "sample_time_seconds": 0.25080944699584506,
+          "error": null
+        },
+        {
+          "cycle": 7,
+          "value": 123.20964907302633,
+          "status": "passed",
+          "sample_time_seconds": 0.30088525399332866,
+          "error": null
+        },
+        {
+          "cycle": 8,
+          "value": 62.082156025525464,
+          "status": "passed",
+          "sample_time_seconds": 0.35079855199728627,
+          "error": null
+        },
+        {
+          "cycle": 9,
+          "value": 109.49397113951012,
+          "status": "passed",
+          "sample_time_seconds": 0.4008969839924248,
+          "error": null
+        },
+        {
+          "cycle": 10,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 0.4506977049895795,
+          "error": {
+            "type": "ConnectionRefusedError",
+            "message": "[Errno 111] Connection refused"
+          },
+          "scenario_fault": "connection_error"
+        },
+        {
+          "cycle": 11,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 0.5005124269955559,
+          "error": {
+            "type": "ConnectionRefusedError",
+            "message": "[Errno 111] Connection refused"
+          },
+          "scenario_fault": "connection_error"
+        },
+        {
+          "cycle": 12,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 0.5514514999958919,
+          "error": {
+            "type": "ConnectionRefusedError",
+            "message": "[Errno 111] Connection refused"
+          },
+          "scenario_fault": "connection_error"
+        },
+        {
+          "cycle": 13,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 0.6005187859991565,
+          "error": {
+            "type": "ConnectionRefusedError",
+            "message": "[Errno 111] Connection refused"
+          },
+          "scenario_fault": "connection_error"
+        },
+        {
+          "cycle": 14,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 0.6504720849916339,
+          "error": {
+            "type": "ConnectionRefusedError",
+            "message": "[Errno 111] Connection refused"
+          },
+          "scenario_fault": "connection_error"
+        }
+      ],
+      "statistics": {
+        "passed": {
+          "count": 9,
+          "numeric_count": 9,
+          "mean": 105.17427866011107,
+          "median": 109.49397113951012,
+          "standard_deviation": 60.897254055495495,
+          "minimum": 8.49966955625904,
+          "maximum": 190.47016647387946,
+          "coefficient_of_variation_percent": 57.90128045688389
+        },
+        "failed": {
+          "count": 5,
+          "numeric_count": 0,
+          "mean": null,
+          "median": null,
+          "standard_deviation": null,
+          "minimum": null,
+          "maximum": null,
+          "coefficient_of_variation_percent": null
+        }
+      },
+      "error": {
+        "type": "DeviceUnresponsive",
+        "message": "Stopped after 5 consecutive failed requests"
+      },
+      "expectation": {
+        "ok": true,
+        "checks": [
+          {
+            "name": "status",
+            "expected": "failed",
+            "actual": "failed",
+            "ok": true
+          },
+          {
+            "name": "stopped_early",
+            "expected": true,
+            "actual": true,
+            "ok": true
+          }
+        ]
+      }
+    },
+    "circutor": {
+      "ammeter_type": "circutor",
+      "status": "failed",
+      "sampling": {
+        "mode": "count",
+        "requested_count": 50,
+        "total_duration_seconds": null,
+        "sampling_frequency_hz": 20,
+        "collected_count": 47,
+        "attempted_count": 50,
+        "elapsed_seconds": 2.450851332003367,
+        "actual_sampling_frequency_hz": 19.99336767764282,
+        "stopped_early": false
+      },
+      "measurements": [
+        {
+          "cycle": 1,
+          "value": 0.08070744743054911,
+          "status": "passed",
+          "sample_time_seconds": 2.5501998607069254e-05,
+          "error": null
+        },
+        {
+          "cycle": 2,
+          "value": 0.08539924386317135,
+          "status": "passed",
+          "sample_time_seconds": 0.05089225900883321,
+          "error": null
+        },
+        {
+          "cycle": 3,
+          "value": 0.08908232359660664,
+          "status": "passed",
+          "sample_time_seconds": 0.10150469800282735,
+          "error": null
+        },
+        {
+          "cycle": 4,
+          "value": 0.06679325477039472,
+          "status": "passed",
+          "sample_time_seconds": 0.1509880360099487,
+          "error": null
+        },
+        {
+          "cycle": 5,
+          "value": 0.0816903325811086,
+          "status": "passed",
+          "sample_time_seconds": 0.2010351759963669,
+          "error": null
+        },
+        {
+          "cycle": 6,
+          "value": 0.04370518057770001,
+          "status": "passed",
+          "sample_time_seconds": 0.2509239820064977,
+          "error": null
+        },
+        {
+          "cycle": 7,
+          "value": 0.033952504669745,
+          "status": "passed",
+          "sample_time_seconds": 0.30094535200623795,
+          "error": null
+        },
+        {
+          "cycle": 8,
+          "value": 0.01291319151581865,
+          "status": "passed",
+          "sample_time_seconds": 0.35087952500907704,
+          "error": null
+        },
+        {
+          "cycle": 9,
+          "value": 0.01112409720589692,
+          "status": "passed",
+          "sample_time_seconds": 0.40087808200041763,
+          "error": null
+        },
+        {
+          "cycle": 10,
+          "value": 0.036208788257081265,
+          "status": "passed",
+          "sample_time_seconds": 0.4511367539962521,
+          "error": null
+        },
+        {
+          "cycle": 11,
+          "value": 0.020388011770314463,
+          "status": "passed",
+          "sample_time_seconds": 0.5010896480089286,
+          "error": null
+        },
+        {
+          "cycle": 12,
+          "value": 0.005700130152700201,
+          "status": "passed",
+          "sample_time_seconds": 0.5509836179990089,
+          "error": null
+        },
+        {
+          "cycle": 13,
+          "value": 0.0997040067193961,
+          "status": "passed",
+          "sample_time_seconds": 0.6008460949960863,
+          "error": null
+        },
+        {
+          "cycle": 14,
+          "value": 0.011900041948459224,
+          "status": "passed",
+          "sample_time_seconds": 0.6513664719968801,
+          "error": null
+        },
+        {
+          "cycle": 15,
+          "value": 0.057441517813128194,
+          "status": "passed",
+          "sample_time_seconds": 0.7009941090072971,
+          "error": null
+        },
+        {
+          "cycle": 16,
+          "value": 0.018121251401409952,
+          "status": "passed",
+          "sample_time_seconds": 0.7506377560057444,
+          "error": null
+        },
+        {
+          "cycle": 17,
+          "value": 0.07273334902373667,
+          "status": "passed",
+          "sample_time_seconds": 0.801106068000081,
+          "error": null
+        },
+        {
+          "cycle": 18,
+          "value": 0.07843803554642181,
+          "status": "passed",
+          "sample_time_seconds": 0.8509726740012411,
+          "error": null
+        },
+        {
+          "cycle": 19,
+          "value": 0.04161771755335476,
+          "status": "passed",
+          "sample_time_seconds": 0.9006777970062103,
+          "error": null
+        },
+        {
+          "cycle": 20,
+          "value": 0.005374054423283299,
+          "status": "passed",
+          "sample_time_seconds": 0.9511707409983501,
+          "error": null
+        },
+        {
+          "cycle": 21,
+          "value": 0.09803975615596566,
+          "status": "passed",
+          "sample_time_seconds": 1.0009421240101801,
+          "error": null
+        },
+        {
+          "cycle": 22,
+          "value": 0.0865874623862908,
+          "status": "passed",
+          "sample_time_seconds": 1.0508913780067815,
+          "error": null
+        },
+        {
+          "cycle": 23,
+          "value": 0.07032588787355516,
+          "status": "passed",
+          "sample_time_seconds": 1.1013528879993828,
+          "error": null
+        },
+        {
+          "cycle": 24,
+          "value": 0.008001919211793787,
+          "status": "passed",
+          "sample_time_seconds": 1.1511669650062686,
+          "error": null
+        },
+        {
+          "cycle": 25,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 1.2009216870064847,
+          "error": {
+            "type": "ValueError",
+            "message": "Ammeter on port 5002 returned an invalid measurement: b'ERROR: simulated device fault'"
+          },
+          "scenario_fault": "invalid_response"
+        },
+        {
+          "cycle": 26,
+          "value": 0.0456460996827922,
+          "status": "passed",
+          "sample_time_seconds": 1.2510273399966536,
+          "error": null
+        },
+        {
+          "cycle": 27,
+          "value": 0.03582443302440526,
+          "status": "passed",
+          "sample_time_seconds": 1.3008567329961807,
+          "error": null
+        },
+        {
+          "cycle": 28,
+          "value": 0.0657948776822702,
+          "status": "passed",
+          "sample_time_seconds": 1.3507927720056614,
+          "error": null
+        },
+        {
+          "cycle": 29,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 1.4010174800059758,
+          "error": {
+            "type": "ValueError",
+            "message": "Ammeter on port 5002 returned an invalid measurement: b'ERROR: simulated device fault'"
+          },
+          "scenario_fault": "invalid_response"
+        },
+        {
+          "cycle": 30,
+          "value": 0.021147535018036224,
+          "status": "passed",
+          "sample_time_seconds": 1.4507951300038258,
+          "error": null
+        },
+        {
+          "cycle": 31,
+          "value": 0.0700067610915965,
+          "status": "passed",
+          "sample_time_seconds": 1.5011196600098629,
+          "error": null
+        },
+        {
+          "cycle": 32,
+          "value": 0.06737376439653944,
+          "status": "passed",
+          "sample_time_seconds": 1.5510359379986767,
+          "error": null
+        },
+        {
+          "cycle": 33,
+          "value": 0.05781438831847019,
+          "status": "passed",
+          "sample_time_seconds": 1.600655098009156,
+          "error": null
+        },
+        {
+          "cycle": 34,
+          "value": 0.03841739548210294,
+          "status": "passed",
+          "sample_time_seconds": 1.6508478400064632,
+          "error": null
+        },
+        {
+          "cycle": 35,
+          "value": 0.013275542934695263,
+          "status": "passed",
+          "sample_time_seconds": 1.700839237004402,
+          "error": null
+        },
+        {
+          "cycle": 36,
+          "value": 0.07484647284154533,
+          "status": "passed",
+          "sample_time_seconds": 1.7508110150083667,
+          "error": null
+        },
+        {
+          "cycle": 37,
+          "value": 0.07714077613034583,
+          "status": "passed",
+          "sample_time_seconds": 1.8010459430079209,
+          "error": null
+        },
+        {
+          "cycle": 38,
+          "value": 0.070946418826756,
+          "status": "passed",
+          "sample_time_seconds": 1.8512646580056753,
+          "error": null
+        },
+        {
+          "cycle": 39,
+          "value": 0.08433324505633194,
+          "status": "passed",
+          "sample_time_seconds": 1.9003811069997028,
+          "error": null
+        },
+        {
+          "cycle": 40,
+          "value": 0.06521436572367066,
+          "status": "passed",
+          "sample_time_seconds": 1.95082165900385,
+          "error": null
+        },
+        {
+          "cycle": 41,
+          "value": 0.04745737071052086,
+          "status": "passed",
+          "sample_time_seconds": 2.0008491019980283,
+          "error": null
+        },
+        {
+          "cycle": 42,
+          "value": 0.07672234025758916,
+          "status": "passed",
+          "sample_time_seconds": 2.050399597006617,
+          "error": null
+        },
+        {
+          "cycle": 43,
+          "value": 0.06350428660501517,
+          "status": "passed",
+          "sample_time_seconds": 2.1004007720039226,
+          "error": null
+        },
+        {
+          "cycle": 44,
+          "value": 0.002591351531694441,
+          "status": "passed",
+          "sample_time_seconds": 2.150651118005044,
+          "error": null
+        },
+        {
+          "cycle": 45,
+          "value": null,
+          "status": "failed",
+          "sample_time_seconds": 2.200841213008971,
+          "error": {
+            "type": "ValueError",
+            "message": "Ammeter on port 5002 returned an invalid measurement: b'ERROR: simulated device fault'"
+          },
+          "scenario_fault": "invalid_response"
+        },
+        {
+          "cycle": 46,
+          "value": 0.01236634902159716,
+          "status": "passed",
+          "sample_time_seconds": 2.2511967710015597,
+          "error": null
+        },
+        {
+          "cycle": 47,
+          "value": 0.013100469114559782,
+          "status": "passed",
+          "sample_time_seconds": 2.3020707340037916,
+          "error": null
+        },
+        {
+          "cycle": 48,
+          "value": 0.041823791138266495,
+          "status": "passed",
+          "sample_time_seconds": 2.35078805500234,
+          "error": null
+        },
+        {
+          "cycle": 49,
+          "value": 0.07572877360899226,
+          "status": "passed",
+          "sample_time_seconds": 2.4006417360069463,
+          "error": null
+        },
+        {
+          "cycle": 50,
+          "value": 0.0749079319791271,
+          "status": "passed",
+          "sample_time_seconds": 2.4508382310013985,
+          "error": null
+        }
+      ],
+      "statistics": {
+        "passed": {
+          "count": 47,
+          "numeric_count": 47,
+          "mean": 0.051317749928187294,
+          "median": 0.05781438831847019,
+          "standard_deviation": 0.029256912212859316,
+          "minimum": 0.002591351531694441,
+          "maximum": 0.0997040067193961,
+          "coefficient_of_variation_percent": 57.01129190933092
+        },
+        "failed": {
+          "count": 3,
+          "numeric_count": 0,
+          "mean": null,
+          "median": null,
+          "standard_deviation": null,
+          "minimum": null,
+          "maximum": null,
+          "coefficient_of_variation_percent": null
+        }
+      },
+      "error": null,
+      "expectation": {
+        "ok": true,
+        "checks": [
+          {
+            "name": "status",
+            "expected": "failed",
+            "actual": "failed",
+            "ok": true
+          },
+          {
+            "name": "failed",
+            "expected": 3,
+            "actual": 3,
+            "ok": true
+          }
+        ]
+      }
+    }
+  },
+  "test_suite": null,
+  "log_file": "20261217_121154_6a28b90a-5dee-4377-a1ce-2b2f5756f9b1.log",
+  "error": null,
+  "scenario": {
+    "name": "every option",
+    "seed": 7,
+    "description": "Reference scenario that uses every option. name/description: free text shown in the report. seed: makes random choices repeatable. Per ammeter (greenlee, entes, circutor): faults and expect. Fault kinds: connection_error, timeout, empty_response, invalid_response, out_of_range. Each fault gives exactly one placement: times (random cycles), cycles (list), at_cycle (one cycle) or from_cycle+to_cycle (range). expect may hold: status (passed/failed), attempts, passed, failed, stopped_early (true/false). Every part of an ammeter entry is optional.",
+    "expectations_met": true,
+    "unit_tests_total": 66
+  },
+  "status": "passed"
+}
