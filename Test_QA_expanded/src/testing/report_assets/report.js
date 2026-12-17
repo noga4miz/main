@@ -52,7 +52,6 @@
 
   /* ---------- test cases ---------- */
   var ALL = UNIT.tests.concat(MEAS); // each test case once
-  function deviceOf(name) { return MEAS.filter(function (m) { return m.device === name; })[0]; }
 
   // A "leaf" is one row of the tree: a test shown under one device or group.
   function leavesFor(mode) {
@@ -185,12 +184,20 @@
   function openKey(path) { return path.join(" / "); }
   function renderTree() {
     var q = state.query.toLowerCase();
-    var leaves = sortPaths(leavesFor(state.mode), state.mode).filter(function (l) {
-      return (state.filter === "all" || l.status === state.filter) &&
-        (!q || (l.test.name + " " + l.path.join(" ")).toLowerCase().indexOf(q) !== -1);
+    var matching = sortPaths(leavesFor(state.mode), state.mode).filter(function (l) {
+      return !q || (l.test.name + " " + l.path.join(" ")).toLowerCase().indexOf(q) !== -1;
     });
-    var c = count(leaves);
-    $("#chips").innerHTML = [["all", "All " + leaves.length], ["passed", "Passed " + c.passed],
+    var leaves = matching.filter(function (l) { return state.filter === "all" || l.status === state.filter; });
+    // Chips count each test once (a test shown under several ammeters is still one test),
+    // and ignore the chosen status so the other chips keep their numbers.
+    var seen = {}, c = { passed: 0, failed: 0, skipped: 0 }, total = 0;
+    matching.forEach(function (l) {
+      if (!seen[l.test.id + "/" + l.status]) { seen[l.test.id + "/" + l.status] = true; c[l.status]++; }
+    });
+    var uniqueIds = {};
+    matching.forEach(function (l) { uniqueIds[l.test.id] = true; });
+    total = Object.keys(uniqueIds).length;
+    $("#chips").innerHTML = [["all", "All " + total], ["passed", "Passed " + c.passed],
       ["failed", "Failed " + c.failed], ["skipped", "Skipped " + c.skipped]].map(function (p) {
       return '<span class="chip ' + (state.filter === p[0] ? "on" : "") + '" data-f="' + p[0] + '">' + p[1] + "</span>";
     }).join("");
