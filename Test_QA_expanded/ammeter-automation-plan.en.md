@@ -136,7 +136,7 @@ the test suite passing.
 | T16 | README section "Assumptions and requirement ambiguities". | Done |
 | T17 | Consistency metric (coefficient of variation) per device and run: the "performance consistency" bonus. | Done |
 | T18 | Audit for unused or duplicated code and configuration, make documentation and report text match the final behavior, regenerate the sample results. | Done |
-| T19 | **External results simulator** (`--scenario file.json`): scripted faults and expected results, no emulators, a separate report (`latest_auto.html`) with an Expected column. Replaces the fault-injection engine, the emulator fault hooks and the JSON edit tool; real runs have no simulation. | Done |
+| T19 | **External results simulator** (`--scenario file.json`): scripted faults and expected results, no emulators, a separate report (`latest_scenario.html`) with an Expected column. Replaces the fault-injection engine, the emulator fault hooks and the JSON edit tool; real runs have no simulation. | Done |
 | T8 | Capacity/load experiment (see below). | Blocked: needs the load and failure definitions |
 
 ## Capacity/load experiment (required by the project owner)

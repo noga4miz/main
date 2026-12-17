@@ -26,7 +26,8 @@ emulator is started.
 A fault names its cycles with exactly one of: `times` (that many random
 cycles, repeatable through `seed`), `cycles` (a list), `at_cycle`, or
 `from_cycle` with `to_cycle`. `expect` may hold: status, attempts, passed,
-failed, stopped_early.
+failed, stopped_early. `name` and `description` are free text shown in the
+report; `seed` (whole number, default 0) makes random choices repeatable.
 """
 import errno
 import json
@@ -85,6 +86,8 @@ def validate_scenario(scenario: Any, ammeters: Iterable[str]) -> None:
     seed = scenario.get("seed", 0)
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("Scenario seed must be an integer")
+    if not isinstance(scenario.get("description", ""), str):
+        raise ValueError("Scenario description must be text")
     devices = scenario.get("ammeters")
     if not isinstance(devices, dict) or not devices:
         raise ValueError("Scenario needs an 'ammeters' object")

@@ -13,7 +13,7 @@ from main import start_emulator_fleet
 from src.testing.html_report import generate_report
 from src.testing.result_store import save_run
 from src.testing.scenario import ScenarioPlayer, load_scenario
-from src.testing.suite_runner import run_suite
+from src.testing.suite_runner import count_tests, run_suite
 from src.testing.test_framework import AmmeterTestFramework
 from src.utils.Utils import utc_now
 from src.utils.logger import TestLogger
@@ -138,7 +138,9 @@ def _run(
         run_result["scenario"] = {
             "name": framework.scenario.name,
             "seed": framework.scenario.scenario.get("seed", 0),
+            "description": framework.scenario.scenario.get("description", ""),
             "expectations_met": matched,
+            "unit_tests_total": count_tests(),
         }
         # A scripted run "passes" when every device behaved as the scenario said.
         passed = matched

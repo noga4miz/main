@@ -1,5 +1,6 @@
 {
-  "name": "all failure kinds",
+  "name": "every option",
+  "description": "Reference scenario that uses every option. name/description: free text shown in the report. seed: makes random choices repeatable. Per ammeter (greenlee, entes, circutor): faults and expect. Fault kinds: connection_error, timeout, empty_response, invalid_response, out_of_range. Each fault gives exactly one placement: times (random cycles), cycles (list), at_cycle (one cycle) or from_cycle+to_cycle (range). expect may hold: status (passed/failed), attempts, passed, failed, stopped_early (true/false). Every part of an ammeter entry is optional.",
   "seed": 7,
   "ammeters": {
     "greenlee": {
@@ -8,7 +9,7 @@
         {"kind": "empty_response", "at_cycle": 8},
         {"kind": "out_of_range", "cycles": [20, 21]}
       ],
-      "expect": {"status": "failed", "attempts": 50, "failed": 5, "passed": 45}
+      "expect": {"status": "failed", "attempts": 50, "passed": 45, "failed": 5, "stopped_early": false}
     },
     "entes": {
       "faults": [

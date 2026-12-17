@@ -772,7 +772,7 @@ class ScenarioTests(unittest.TestCase):
             self.assertIsNone(result["test_suite"])
             saved = load_run(result["run_id"], directory)
             self.assertEqual(saved["scenario"]["name"], "test")
-            self.assertTrue((Path(directory) / "html" / "latest_auto.html").is_file())
+            self.assertTrue((Path(directory) / "html" / "latest_scenario.html").is_file())
             self.assertFalse((Path(directory) / "html" / "latest.html").exists())
 
             scenario["ammeters"]["entes"]["expect"] = {"status": "failed"}
@@ -796,7 +796,7 @@ class ScenarioTests(unittest.TestCase):
         report = render_run_report(run)
         self.assertIn("Scenario run (simulated)", report)
         self.assertIn("Simulated run, not real measurements", report)
-        self.assertIn("<th>Expected</th>", report)
+        self.assertIn(">Expected</th>", report)
         self.assertIn("failed: expected 5, got 2", report)
         self.assertIn('class="scenario"', report)
         self.assertIn("not part of a scenario run", report)

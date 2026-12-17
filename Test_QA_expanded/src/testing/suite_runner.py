@@ -115,6 +115,11 @@ def discover_tests(
     )
 
 
+def count_tests(tests_directory: Union[str, Path] = TESTS_DIRECTORY) -> int:
+    """Number of unit tests that exist, without running them."""
+    return sum(1 for _ in _iter_tests(discover_tests(tests_directory)))
+
+
 def method_name_of(test_id: str) -> str:
     return test_id.rsplit(".", 1)[-1]
 

@@ -73,8 +73,8 @@ the network request is replaced by a player that returns a reading or fails the
 way the real client does. The supplied emulator code is not touched. The unit
 tests are not run (they check the code, not data). The run passes when every
 device behaved as the scenario expects, and the report is written to
-`results/html/latest_auto.html` with a different background, a "simulated run"
-banner and an **Expected** column. See the next section for the file format.
+`results/html/latest_scenario.html` with a floating "Scenario run" badge, a "simulated run"
+note and an **Expected** column (only these are highlighted; the rest looks like the regular report). See the next section for the file format.
 
 To request and print one reading from each emulator without running the
 statistical test workflow:
@@ -130,6 +130,17 @@ device that fails that many requests in a row is abandoned with a
   }
 }
 ```
+
+All options (`config/sample_scenario.json` uses every one of them):
+
+| Field | Meaning |
+| --- | --- |
+| `name`, `description` | free text, shown in the report |
+| `seed` | whole number (default 0); makes random choices repeatable |
+| `ammeters.<greenlee\|entes\|circutor>` | per device; every part is optional |
+| `faults[].kind` | `connection_error`, `timeout`, `empty_response`, `invalid_response`, `out_of_range` |
+| `faults[]` placement | exactly one of `times`, `cycles`, `at_cycle`, `from_cycle` + `to_cycle` |
+| `expect` | `status` (`passed`/`failed`), `attempts`, `passed`, `failed`, `stopped_early` |
 
 A fault names its cycles with exactly one of `times` (that many random cycles,
 repeatable through `seed`), `cycles`, `at_cycle`, or `from_cycle` with
@@ -225,7 +236,7 @@ The run report shows:
 - Errors and the latest run's sampling plan.
 - A **Run log** section with the key lines of the run's log file (everything
   except the per-reading DEBUG lines). Log times are UTC, like the report.
-- In a scenario run: a purple background, a "simulated run" banner and an
+- In a scenario run: a floating "Scenario run" badge, a highlighted "simulated run" note and an
   **Expected** column that shows, per device, which expectations were met.
 
 The report is in English. Browsers can translate it ("Translate page"): it
@@ -259,7 +270,7 @@ The JSON archive can also be accessed from Python using `save_run`, `load_run`,
 ammeter at 20 Hz, each with the unit tests and a log file) and the report that
 compares them: open [`sample_results/html/latest.html`](sample_results/html/latest.html).
 A third, scripted run (`config/sample_scenario.json`) has its own report,
-[`sample_results/html/latest_auto.html`](sample_results/html/latest_auto.html).
+[`sample_results/html/latest_scenario.html`](sample_results/html/latest_scenario.html).
 They were produced with:
 
 ```sh
@@ -317,7 +328,7 @@ python -m examples.report_tool render --run latest
 ```
 
 `render` rebuilds the report from a saved run (`--run` takes `latest`, a full
-run ID or a unique prefix); a scenario run is written to `latest_auto.html`.
+run ID or a unique prefix); a scenario run is written to `latest_scenario.html`.
 
 ## Fixes to the supplied code
 

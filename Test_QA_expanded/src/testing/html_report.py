@@ -490,7 +490,8 @@ def _scenario_note(run_result: Dict[str, Any]) -> str:
         "measurements.</strong> The results come from the scenario "
         f'<code translate="no">{escape(str(scenario.get("name", "")))}</code> '
         f"(seed {escape(str(scenario.get('seed', 0)))}); no device was used. "
-        "The Expected column shows what the scenario asked for. "
+        + (escape(str(scenario["description"])) + " " if scenario.get("description") else "")
+        + "The Expected column shows what the scenario asked for. "
         + (
             "<strong>All expectations were met.</strong>"
             if met
@@ -503,7 +504,7 @@ def _scenario_note(run_result: Dict[str, Any]) -> str:
 def _expected_cell(result: Dict[str, Any]) -> str:
     expectation = result.get("expectation")
     if not isinstance(expectation, dict) or not expectation.get("checks"):
-        return "<td>-</td>"
+        return '<td class="scenario-only">-</td>'
     lines = []
     for check in expectation["checks"]:
         css = "pass-number" if check["ok"] else "fail-number"
@@ -513,7 +514,7 @@ def _expected_cell(result: Dict[str, Any]) -> str:
             else f"{check['name']}: expected {check['expected']}, got {check['actual']}"
         )
         lines.append(f'<div class="{css}">{escape(detail)}</div>')
-    return "<td>" + "".join(lines) + "</td>"
+    return '<td class="scenario-only">' + "".join(lines) + "</td>"
 
 
 def _log_note(run_result: Dict[str, Any]) -> str:
@@ -561,6 +562,13 @@ def _log_section(log_text: Optional[str]) -> str:
 
 
 def _tests_card(run_result: Dict[str, Any]) -> str:
+    scenario = run_result.get("scenario")
+    if isinstance(scenario, dict):
+        return (
+            "<article><span>Unit tests in the project (not run here)</span>"
+            f'<strong>{escape(str(scenario.get("unit_tests_total", "-")))}'
+            "</strong></article>"
+        )
     suite = run_result.get("test_suite")
     if not isinstance(suite, dict):
         return ""
@@ -725,7 +733,7 @@ def render_run_report(
         '<div class="table-wrap"><table><thead><tr><th>Device</th>'
         "<th>Status</th><th>Attempts</th><th>Passed</th><th>Failed</th>"
         + _metric_headers(metrics, "A")
-        + ("<th>Expected</th>" if scenario else "")
+        + ('<th class="scenario-only">Expected</th>' if scenario else "")
         + "</tr></thead><tbody>" + "".join(summary_rows) + "</tbody></table></div>"
     )
     cv_help = (
@@ -861,9 +869,10 @@ def _page(title: str, theme: str, body: str) -> str:
     h1 {{ font-size: clamp(2rem, 5vw, 3rem); margin: 8px 0 18px; }}
     h2 {{ font-size: 1.4rem; }}
     .eyebrow {{ color: #a1a1aa; font-size: .82rem; letter-spacing: .12em; text-transform: uppercase; }}
-    body.scenario {{ background: #1b1233; }}
-    body.scenario header {{ background: #2a1a4d; border-bottom: 3px solid #a78bfa; }}
-    body.scenario section {{ background: #231846; border-color: #4c3a82; }}
+    .scenario-badge {{ position: fixed; top: 12px; right: 12px; z-index: 10; background: #7c3aed; color: #fff; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 8px 16px; border-radius: 999px; box-shadow: 0 6px 18px #0008; }}
+    .scenario-only {{ background: #3b2273; color: #ede9fe; }}
+    td.scenario-only {{ border-left: 2px solid #a78bfa; }}
+    .simulation-note {{ border-left: 3px solid #a78bfa; padding: 10px 14px; background: #2a1a4d; color: #ede9fe; }}
     pre.log {{ color: #d4d4d8; max-height: 480px; overflow: auto; }}
     .headline-counts {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }}
     .headline-counts article {{ display: grid; gap: 4px; padding: 14px 16px; border: 1px solid #30343a; border-radius: 12px; background: #171a1e; }}
@@ -894,7 +903,6 @@ def _page(title: str, theme: str, body: str) -> str:
     details {{ margin: 16px 0; border: 1px solid #4b262a; border-radius: 10px; padding: 12px; background: #211416; }}
     summary {{ color: #fca5a5; font-weight: 700; cursor: pointer; }}
     .note {{ border-left: 3px solid #a1a1aa; padding: 10px 14px; background: #1b1e22; color: #d4d4d8; }}
-    .simulation-note {{ border-left: 3px solid #fbbf24; padding: 10px 14px; background: #292211; color: #fde68a; }}
     .error {{ color: #fecaca; background: #450a0a; padding: 12px 14px; border-radius: 10px; }}
     .empty {{ font-style: italic; }}
     .glossary {{ display: grid; grid-template-columns: minmax(150px, 1fr) 3fr; gap: 9px 16px; }}
@@ -913,6 +921,7 @@ def _page(title: str, theme: str, body: str) -> str:
   {('<script type="text/javascript">' + plotly_library + '</script>') if plotly_library else ''}
 </head>
 <body class="{theme}">
+{'<div class="scenario-badge" translate="no">Scenario run</div>' if theme == 'scenario' else ''}
 {body}
 </body>
 </html>
@@ -939,7 +948,7 @@ def generate_report(
 
     html_directory = _html_directory(output_directory)
     html_directory.mkdir(parents=True, exist_ok=True)
-    report_path = html_directory / ("latest_auto.html" if scripted else "latest.html")
+    report_path = html_directory / ("latest_scenario.html" if scripted else "latest.html")
     report_path.write_text(
         render_run_report(
             run_result,
