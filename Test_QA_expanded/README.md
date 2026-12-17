@@ -67,15 +67,31 @@ the unit tests.
 python -m examples.run_tests --scenario config/sample_scenario.json
 ```
 
+**Why it exists.** The emulators never fail on their own, so a normal run can
+only show passing results and the error handling (a timeout, an empty or invalid
+reply, a value out of range, a dead device) would never be seen working. The
+assignment asks for error simulation and also says to use the supplied
+emulators, so the failures are simulated *around* them: a scenario scripts the
+failures, the real framework handles them, and the report shows what happened
+next to what was expected. A normal run has no simulation, so every failure in
+it is a real failure.
+
 A scenario run starts **no emulators**. The results come from a JSON file that
 lists, per ammeter, which faults happen in which cycles and what result is
 expected. The framework, the error handling and the report run unchanged; only
 the network request is replaced by a player that returns a reading or fails the
 way the real client does. The supplied emulator code is not touched. The unit
-tests are not run (they check the code, not data). The run passes when every
-device behaved as the scenario expects, and the report is written to
-`results/html/latest_scenario.html` with a floating "Scenario run" badge, a "simulated run"
-note and an **Expected** column (only these are highlighted; the rest looks like the regular report). See the next section for the file format.
+tests are not run (they check the code, not data).
+
+The run passes, and exits with status 0, when every device behaved as the
+scenario expects, even though the devices themselves failed on purpose; it
+exits with 1 if an expectation was not met. The report is written to
+`results/html/latest_scenario.html` with a floating "Scenario run" badge, a
+"simulated run" note and, on each ammeter's Overview tab, a **Scenario
+expectations** table (only these are highlighted; the rest looks like the
+regular report). A finished example is
+[`sample_results/html/latest_scenario.html`](sample_results/html/latest_scenario.html).
+See the next section for the file format.
 
 To request and print one reading from each emulator without running the
 statistical test workflow:
