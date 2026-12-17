@@ -330,6 +330,12 @@ emulators themselves on free ports:
 python -m unittest discover -s tests -v
 ```
 
+The tests are split by topic in [`tests/`](tests/): `test_configuration.py`,
+`test_measurement.py`, `test_live_emulators.py`, `test_scenario.py`,
+`test_results_and_report.py`, `test_logging.py` and `test_suite_reporting.py`.
+`tests/support.py` holds the helpers they share. To run one file:
+`python -m unittest discover -s tests -p "test_measurement.py" -v`.
+
 ### Requirement-to-test coverage
 
 Every test is mapped to a requirement in `src/testing/suite_runner.py`, and the
