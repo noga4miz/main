@@ -254,6 +254,17 @@ class ResultAndReportTests(unittest.TestCase):
             self.assertTrue(finding["problem"] and finding["fix"])
         self.assertEqual(len({f["id"] for f in findings}), len(findings))
 
+    def test_report_ranks_the_ammeters_by_consistency(self):
+        run = _run_result(_count_mode_config())
+        spread = {"greenlee": [1.0, 1.0, 1.1], "entes": [10.0, 50.0, 90.0], "circutor": [0.05, 0.06, 0.055]}
+        for name, readings in spread.items():
+            run["ammeters"][name]["measurements"] = readings
+            run["ammeters"][name]["statistics"] = calculate_statistics(readings)
+        ranking = _report_data(render_run_report(run))["consistency"]
+        self.assertEqual([c["device"] for c in ranking], ["greenlee", "circutor", "entes"])
+        self.assertEqual(ranking, sorted(ranking, key=lambda c: c["cv"]))
+        self.assertIn("not accuracy", render_run_report(run))
+
     def test_html_report_rejects_invalid_run_id(self):
         with self.assertRaisesRegex(ValueError, "valid run ID"):
             render_run_report({"run_id": "../history"})

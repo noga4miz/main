@@ -64,6 +64,7 @@ TEST_REQUIREMENTS = {
     "test_report_attaches_failed_readings_and_ammeter_logs_to_each_test": "R15",
     "test_report_shares_one_charts_library_and_links_the_json": "R15",
     "test_report_lists_the_findings_in_the_supplied_code": "R9",
+    "test_report_ranks_the_ammeters_by_consistency": "BV",
     "test_unit_tests_are_grouped_under_the_ammeters_they_exercise": "R15",
     "test_looping_tests_report_one_result_per_ammeter": "R15",
     "test_report_tables_and_graphs_follow_the_configuration": "R15",

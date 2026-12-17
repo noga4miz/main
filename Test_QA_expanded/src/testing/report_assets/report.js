@@ -165,6 +165,7 @@
       '<div class="grid"><div class="card"><h2>Test cases</h2>' + donut(cases, "test cases", true) + "</div>" +
       '<div class="card"><h2>Readings</h2>' + donut(readings, "readings", false) + "</div>" +
       '<div class="card"><h2>Suites</h2><table><thead><tr><th>Suite</th><th>Tests</th><th>Result</th><th></th></tr></thead><tbody>' + suites + "</tbody></table></div>" +
+      consistencyCard() +
       '<div class="card"><h2>Failed test cases</h2>' + failedList + "</div>" +
       '<div class="card"><h2>Environment</h2>' + env + "</div></div>";
     document.querySelectorAll("#page-overview [data-filter]").forEach(function (a) {
@@ -173,6 +174,18 @@
     document.querySelectorAll("#page-overview [data-open]").forEach(function (a) {
       a.onclick = function () { state.selected = leafKeyFor(a.dataset.open); navigate("suites"); };
     });
+  }
+  function consistencyCard() {
+    var hasCv = SET.metrics.some(function (m) { return m.key === "coefficient_of_variation_percent"; });
+    if (!hasCv || D.consistency.length < 2) return "";
+    var worst = D.consistency[D.consistency.length - 1].cv || 1;
+    return '<div class="card"><h2>Consistency (precision)</h2><p class="muted">Ranked by coefficient of variation, lowest first. ' +
+      "The most consistent ammeter is <b>" + cap(D.consistency[0].device) + "</b> (CV " + D.consistency[0].cv.toFixed(1) +
+      ' %). This is repeatability, not accuracy: there is no reference measurement to compare against.</p>' +
+      D.consistency.map(function (c, i) {
+        return '<div class="hbar"><span>' + (i + 1) + ". " + cap(c.device) + '</span><div class="bar"><i style="width:' + 100 * c.cv / worst +
+          '%;background:var(--accent)"></i></div><span class="muted">' + c.cv.toFixed(1) + " %</span></div>";
+      }).join("") + "</div>";
   }
   function leafKeyFor(id) {
     var found = leavesFor(state.mode).filter(function (l) { return l.test.id === id; })[0];

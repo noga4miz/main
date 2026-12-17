@@ -569,6 +569,16 @@ def build_report_data(
                 )
             )
     error = run_result.get("error")
+    # Precision (repeatability), lowest coefficient of variation first. It is not
+    # accuracy: that would need a trusted reference measurement.
+    consistency = sorted(
+        (
+            {"device": m["device"], "cv": m["stats"]["coefficient_of_variation_percent"]}
+            for m in measurements
+            if m["stats"]["coefficient_of_variation_percent"] is not None
+        ),
+        key=lambda entry: entry["cv"],
+    )
     return {
         "run": {
             "id": _run_id(run_result),
@@ -595,6 +605,7 @@ def build_report_data(
         "unit_tests": _unit_tests_payload(run_result),
         "log": log_lines,
         "findings": FINDINGS,
+        "consistency": consistency,
         "settings": {
             "metrics": [
                 {"key": key, "label": METRIC_LABELS[key]} for key in _report_metrics(run_result)

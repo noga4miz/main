@@ -213,7 +213,8 @@ the page draws itself from the run's data embedded in the file (open it in a
 browser; it needs JavaScript).
 
 - **Overview**: the run's status, donuts of test cases and readings (click a part
-  to open those tests in Suites), a bar per suite, the failed test cases and the
+  to open those tests in Suites), a bar per suite, the ammeters ranked by
+  consistency (lowest CV first, precision not accuracy), the failed test cases and the
   environment (run ID, times, duration, sampling plan, ports and ranges, log
   file, a link to the run's JSON).
 - **Suites**: a tree on the left and the selected test on the right. By default
@@ -388,7 +389,7 @@ in the code.
 | When does a device or a run pass? | A device passes with at least two valid readings, no real failure and, in count mode, the full count. A run passes if all devices and the unit tests pass. | `finalize_result` |
 | Which readings feed the statistics? | Passed readings only, with the sample standard deviation (n-1). | `outcome_statistics` |
 | How is "comparison of historical results" shown? | A table of every statistic per run plus a graph overlay of up to five runs. | `analysis.visualization.history_runs_to_compare` |
-| "Relative accuracy" between ammeter types. | Not claimed. Accuracy needs a trusted reference measurement, which the task does not provide. The report offers consistency instead: the coefficient of variation (standard deviation as a percentage of the mean) per device and run, which is comparable across ammeters of different scale. | not applicable |
+| "Relative accuracy" and "most reliable" method between ammeter types. | Accuracy is not claimed: it needs a trusted reference measurement, which the task does not provide. The report quantifies **precision** instead: the coefficient of variation (standard deviation as a percentage of the mean) per device and run, comparable across ammeters of different scale, and ranks the ammeters by it on the Overview page (lowest first). The ranking says which ammeter is the most consistent, not which one is correct. | not applicable |
 | Load or capacity testing. | Not in the specification and not implemented; it would first need an agreed load metric and failure criterion. | see the work plan |
 | Supported platforms. | Linux with Python 3.14 was exercised; the code avoids newer syntax and OS-specific calls, but other versions and Windows or macOS were not run. | n/a |
 
