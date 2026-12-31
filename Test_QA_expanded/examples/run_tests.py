@@ -94,7 +94,7 @@ def _print_result(ammeter_type: str, result: Dict[str, Any]) -> None:
 
 def _sample_all(framework: Any, logger: TestLogger):
     """Run every ammeter; return (results, startup_error)."""
-    if framework.scenario is None:
+    if framework.scenario is None: # if we use with mock emulators, we don't start real ones
         try:
             start_emulator_fleet(framework.config)
         except (OSError, ValueError) as exc:

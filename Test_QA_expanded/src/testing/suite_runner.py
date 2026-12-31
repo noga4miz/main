@@ -78,7 +78,7 @@ TEST_REQUIREMENTS = {
     "test_report_shows_the_run_log_without_debug_lines": "LG",
     "test_report_without_a_readable_log_has_no_log_section": "LG",
     "test_report_shows_dates_as_plain_utc_time": "R15",
-    "test_report_tool_lists_runs_and_rebuilds_the_report": "R8",
+    "test_report_command_lists_runs_and_rebuilds_the_report": "R8",
     "test_translation_widget_is_off_by_default_and_charts_stay_untranslated": "R15",
     "test_translation_widget_is_added_when_enabled": "R15",
     "test_translation_widget_must_be_a_boolean": "R15",

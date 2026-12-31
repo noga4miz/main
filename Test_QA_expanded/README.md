@@ -392,15 +392,15 @@ to end.
 
 ## Rebuild a report from saved JSON
 
-`examples/report_tool.py` works on the archive in `results/` (or any folder
+`src/testing/html_report.py` works on the archive in `results/` (or any folder
 given with `--results-dir`). It needs no emulators.
 
 ```sh
-python -m examples.report_tool list
-python -m examples.report_tool render --run latest
+python -m src.testing.html_report --list
+python -m src.testing.html_report --run latest
 ```
 
-`render` rebuilds the report from a saved run (`--run` takes `latest`, a full
+`--run` rebuilds the report from a saved run (it takes `latest`, a full
 run ID or a unique prefix); a scenario run is written to `latest_scenario.html`.
 
 ## Fixes to the supplied code

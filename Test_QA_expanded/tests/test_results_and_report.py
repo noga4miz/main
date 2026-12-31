@@ -5,16 +5,12 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from examples import report_tool, run_tests
+from examples import run_tests
 from main import start_emulators
 from pathlib import Path
-from src.testing import suite_runner
-from src.testing.html_report import (
-    _moving_average,
-    _passed_numeric_records,
-    generate_report,
-    render_run_report,
-)
+from src.testing import html_report, suite_runner
+from src.testing.html_report import generate_report, render_run_report
+from src.testing.report_data import _moving_average, _passed_numeric_records
 from src.testing.result_store import list_runs, load_run, load_runs, save_run
 from src.testing.test_framework import calculate_statistics
 from src.utils.config import validate_config
@@ -120,15 +116,15 @@ class ResultAndReportTests(unittest.TestCase):
             validate_config(config)
 
     @negative_test
-    def test_report_tool_lists_runs_and_rebuilds_the_report(self):
+    def test_report_command_lists_runs_and_rebuilds_the_report(self):
         run = _run_result(_count_mode_config())
         with tempfile.TemporaryDirectory() as directory:
             save_run(run, directory)
             with redirect_stdout(io.StringIO()) as output:
-                self.assertEqual(report_tool.main(["--results-dir", directory, "list"]), 0)
-                self.assertEqual(report_tool.main(["--results-dir", directory, "render"]), 0)
+                self.assertEqual(html_report.main(["--results-dir", directory, "--list"]), 0)
+                self.assertEqual(html_report.main(["--results-dir", directory]), 0)
                 self.assertEqual(
-                    report_tool.main(["--results-dir", directory, "render", "--run", "zzz"]), 2
+                    html_report.main(["--results-dir", directory, "--run", "zzz"]), 2
                 )
             self.assertIn(run["run_id"], output.getvalue())
             self.assertTrue((Path(directory) / "html" / "latest.html").is_file())
