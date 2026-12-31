@@ -82,7 +82,8 @@
     if (isNegative(t)) tags.push("negative");
     var stopped = checkOf(t, "stopped early");
     if (t.kind === "config" ? stopped && String(stopped.actual) === "true" : t.sampling.stopped_early) tags.push("stopped");
-    if (cv != null && cv > SET.cv_warning_percent) tags.push("variation");
+    // A summary page does not show the sanity run's CV, so it does not flag it.
+    if (!t.summary && cv != null && cv > SET.cv_warning_percent) tags.push("variation");
     return tags;
   }
   function tagHtml(key) {
@@ -96,6 +97,13 @@
   }
 
   /* ---------- test cases ---------- */
+  // With configuration tests, an ammeter's page compares them in one table.
+  MEAS.forEach(function (m) {
+    if (CONFIG.some(function (t) { return t.device === m.device; })) {
+      m.name = cap(m.device) + ": summary";
+      m.summary = true;
+    }
+  });
   var ALL = UNIT.tests.concat(MEAS, CONFIG); // each test case once
 
   // A "leaf" is one row of the tree: a test shown under one device or group.
@@ -427,26 +435,25 @@
       '<div style="margin:6px 0"><span class="tag">Port ' + esc(m.port) + '</span><span class="tag">Range ' + (m.range ? m.range[0] + ".." + m.range[1] : "-") +
       ' A</span><span class="tag" translate="no">' + esc(m.command) + "</span></div>" +
       '<div class="tabs"><a data-tab="ov" class="on">Overview</a><a data-tab="ex">Execution (' + m.readings.length + ' readings)</a><a data-tab="lg">Logs (' +
-      m.log.length + ')</a><a data-tab="hi">History</a>' +
-      (configTests.length ? '<a data-tab="cf">Configuration tests (' + configTests.length + ")</a>" : "") + '</div><div id="tab"></div>';
+      m.log.length + ')</a><a data-tab="hi">History</a></div><div id="tab"></div>';
     var tabs = {
       ov: function () {
         var pr = s.attempts ? Math.round(100 * s.passed / s.attempts) + " %" : "-";
         return "<h3>Status details</h3>" + (m.error ? '<p class="error"><strong>Problem:</strong> ' + esc(m.error) + "</p>" : "") +
           (failed.length ? '<div class="sbox failed">' + failed.length + " of " + s.attempts + " readings failed. First: cycle " + failed[0].cycle + " - " + esc(failed[0].error || "failed") + "</div>"
-            : '<div class="sbox passed">All ' + s.attempts + " readings passed the range check.</div>") +
+            : '<div class="sbox passed">' + (m.summary ? "Sanity run with config.yaml: all " : "All ") + s.attempts + " readings passed the range check.</div>") +
           (m.expectation.length ? '<h3>Scenario expectations</h3><table class="scenario-expect"><thead><tr><th>Check</th><th>Expected</th><th>Actual</th></tr></thead><tbody>' +
             m.expectation.map(function (c) {
               return '<tr><td><span class="dot ' + (c.ok ? "passed" : "failed") + '"></span>' + esc(c.name) + "</td><td>" + esc(c.expected) + "</td><td>" + esc(c.actual) + "</td></tr>";
             }).join("") + "</tbody></table>" : "") +
-          "<h3>Statistics (A, passed readings only)</h3>" +
-          '<div class="table-wrap"><table><thead><tr><th>Passed</th><th>Failed</th><th>Pass rate</th>' + metricHeads() + '</tr></thead><tbody><tr><td class="num">' +
-          s.passed + '</td><td class="num">' + s.failed + '</td><td class="num">' + pr + "</td>" + metricCells(s) + "</tr></tbody></table></div>" +
-          "<h3>Graph</h3>" + figureBlock(m) + graphHelp() +
+          (configTests.length ? configTable(configTests) :
+            "<h3>Statistics (A, passed readings only)</h3>" +
+            '<div class="table-wrap"><table><thead><tr><th>Passed</th><th>Failed</th><th>Pass rate</th>' + metricHeads() + '</tr></thead><tbody><tr><td class="num">' +
+            s.passed + '</td><td class="num">' + s.failed + '</td><td class="num">' + pr + "</td>" + metricCells(s) + "</tr></tbody></table></div>" +
+            "<h3>Graph</h3>" + figureBlock(m) + graphHelp()) +
           "<h3>Parameters</h3><dl class=\"kv\"><dt>Sampling</dt><dd>" + esc(m.sampling.mode) + ", " + esc(m.sampling.attempts) + " attempts" + (m.sampling.frequency_hz ? " at " + esc(m.sampling.frequency_hz) + " Hz" : ", no pacing") +
           "</dd><dt>Measured rate</dt><dd>" + fmt(m.sampling.measured_rate_hz) + " readings/s</dd><dt>Stopped early</dt><dd>" + (m.sampling.stopped_early ? "yes" : "no") + "</dd></dl>";
       },
-      cf: function () { return configTable(configTests); },
       ex: function () {
         return '<p class="muted">Each reading is one step.</p>' + m.readings.map(function (r) {
           return '<div class="step ' + r.status + '"><span class="n">#' + r.cycle + '</span><span class="dot ' + r.status + '" style="margin-top:5px"></span><span class="v">' +

@@ -245,12 +245,12 @@ browser; it needs JavaScript).
   tests that are not ammeter-specific are under *General*. The group selector
   can also group by requirement. The tree has a search box and status filters.
   A unit test shows its requirement, description, failure message and method.
-  An ammeter's measurement run has tabs: **Overview** (status, scenario
-  expectations, statistics from passed readings, the graph with how
-  to read it, and the sampling parameters), **Execution** (every reading as a step), **Logs** (the
+  An ammeter's page has tabs: **Overview** (status of the measurement run,
+  scenario expectations, the sampling parameters, and a table that compares all
+  configuration tests of that ammeter; without them, the statistics and graph of
+  the measurement run), **Execution** (every reading as a step), **Logs** (the
   run-log lines that name that ammeter, without per-reading DEBUG lines) and
-  **History** (the same statistics for earlier runs). When the configuration
-  tests ran, a **Configuration tests** tab compares all of them for that ammeter.
+  **History** (the statistics of the measurement run next to earlier runs).
 - **Reliability ranking** (on the Overview): the ammeters ordered by the share
   of passed readings in this run, equal shares by the lower CV. It is not
   accuracy.
@@ -262,7 +262,7 @@ browser; it needs JavaScript).
 - **Findings**: the fixes to the supplied code (see "Fixes to the supplied code"
   below), so a reader of the report sees what was changed.
 
-The graph of each ammeter (set `analysis.visualization.enabled: false` for
+The graph of each measurement run (set `analysis.visualization.enabled: false` for
 none) is an image that marks passed readings with green circles and failures with red crosses; a
 dashed line is the mean of passed readings, a shaded band one standard deviation
 around it, a blue line the moving average of the last five passed readings, and
@@ -345,8 +345,8 @@ python -m unittest config_tests.test_matrix     # them alone, no report
 python -m unittest config_tests.test_matrix -k duration
 ```
 
-In the report, **Suites** lists each test under each ammeter, next to its sanity
-run and unit tests, with its configuration, checks and its own graph (current
+In the report, **Suites** lists each test under each ammeter, next to its summary
+page and unit tests, with its configuration, checks and its own graph (current
 over time, and the gap between readings). To add a test, add a method that calls
 `run_config` with the settings and the expected result. The supplied emulators
 draw their own voltage at random, so no test can set it.
