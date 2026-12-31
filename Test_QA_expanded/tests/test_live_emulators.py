@@ -12,7 +12,7 @@ from Ammeters.client import request_current_from_ammeter
 from contextlib import redirect_stdout
 from src.testing.test_framework import AmmeterTestFramework
 from unittest.mock import patch
-from support import _count_mode_config, _write_config
+from support import _count_mode_config, _write_config, negative_test
 
 
 def _free_port():
@@ -60,6 +60,7 @@ class LiveEmulatorTests(unittest.TestCase):
                 self.assertEqual(result["sampling"]["attempted_count"], 5)
                 self.assertEqual(result["statistics"]["passed"]["count"], 5)
 
+    @negative_test
     def test_live_ammeter_rejects_wrong_command_explicitly(self):
         config = copy.deepcopy(self.config)
         config["ammeters"]["greenlee"]["command"] = "MEASURE_WRONG"
@@ -74,6 +75,7 @@ class LiveEmulatorTests(unittest.TestCase):
             "returned no data", result["measurements"][0]["error"]["message"]
         )
 
+    @negative_test
     def test_live_ammeter_unreachable_port_is_recorded(self):
         config = copy.deepcopy(self.config)
         config["ammeters"]["greenlee"]["port"] = _free_port()
@@ -147,6 +149,7 @@ class ServerFaultTests(unittest.TestCase):
                 _write_config(cls.directory.name, cls.config)
             ).run_test("greenlee")
 
+    @negative_test
     def test_each_server_misbehaviour_surfaces_as_its_own_error(self):
         by_cycle = {m["cycle"]: m for m in self.result["measurements"]}
         expected = {
@@ -163,11 +166,13 @@ class ServerFaultTests(unittest.TestCase):
         self.assertIn("outside the configured range", by_cycle[4]["error"]["message"])
         self.assertEqual(by_cycle[4]["value"], 150.0)
 
+    @negative_test
     def test_the_device_keeps_answering_after_each_fault(self):
         passed = [m["cycle"] for m in self.result["measurements"] if m["status"] == "passed"]
         self.assertEqual(passed, [1, 5])
         self.assertEqual(self.result["status"], "failed")
 
+    @negative_test
     def test_a_port_nobody_listens_on_is_a_refused_connection(self):
         with self.assertRaises(ConnectionRefusedError):
             request_current_from_ammeter(_free_port(), b"MEASURE", timeout=0.3)

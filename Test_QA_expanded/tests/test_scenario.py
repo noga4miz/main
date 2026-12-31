@@ -17,6 +17,7 @@ from src.testing.scenario import (
 from src.testing.test_framework import AmmeterTestFramework
 from unittest.mock import patch
 from support import (
+    negative_test,
     _report_data,
     _count_mode_config,
     _write_config,
@@ -47,6 +48,7 @@ class ScenarioTests(unittest.TestCase):
         self.assertNotEqual(plan, build_fault_plan(faults, 20, seed=2, ammeter_type="entes"))
         self.assertNotEqual(plan, build_fault_plan(faults, 20, seed=1, ammeter_type="greenlee"))
 
+    @negative_test
     def test_invalid_scenarios_are_rejected_with_a_reason(self):
         good = {"kind": "timeout", "at_cycle": 1}
         cases = {
@@ -72,6 +74,7 @@ class ScenarioTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     build_fault_plan(faults, 20, seed=0, ammeter_type="greenlee")
 
+    @negative_test
     def test_every_fault_kind_fails_the_way_the_real_client_reports_it(self):
         faults = [
             {"kind": "connection_error", "at_cycle": 1},
@@ -109,6 +112,7 @@ class ScenarioTests(unittest.TestCase):
         lower, upper = framework.config["ammeters"]["entes"]["current_range_a"]
         self.assertTrue(all(lower <= v <= upper for v in values[0]))
 
+    @negative_test
     def test_expectations_are_compared_with_the_result(self):
         faults = [{"kind": "timeout", "times": 2}]
         framework = _scripted_framework(
@@ -122,6 +126,7 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual({c["name"]: c["ok"] for c in wrong["checks"]},
                          {"attempts": True, "failed": False, "stopped_early": True})
 
+    @negative_test
     def test_consecutive_faults_stop_the_run_like_a_dead_device(self):
         faults = [{"kind": "connection_error", "from_cycle": 3, "to_cycle": 12}]
         framework = _scripted_framework(
@@ -132,6 +137,7 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual(result["error"]["type"], "DeviceUnresponsive")
         self.assertTrue(result["expectation"]["ok"])
 
+    @negative_test
     def test_scenario_file_loads_and_drives_a_full_run_without_emulators(self):
         config = _count_mode_config()
         scenario = _scenario(
@@ -180,7 +186,7 @@ class ScenarioTests(unittest.TestCase):
         run["scenario"] = {"name": "test", "seed": 3, "expectations_met": False}
         report = render_run_report(run)
         data = _report_data(report)
-        self.assertIn("Scenario run", report)
+        self.assertIn('<div class="scenario-badge" translate="no">Scenario run</div>', report)
         self.assertIn('class="scenario"', report)
         self.assertEqual(data["run"]["scenario"]["name"], "test")
         greenlee = data["measurements"][0]

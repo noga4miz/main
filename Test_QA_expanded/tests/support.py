@@ -6,10 +6,21 @@ import tempfile
 import unittest
 import yaml
 from pathlib import Path
+from unittest.mock import patch
 from src.testing.scenario import ScenarioPlayer
 from src.testing.test_framework import AmmeterTestFramework, calculate_statistics
 from src.utils.config import load_config
+from src.testing.html_report import render_run_report
 from uuid import uuid4
+
+
+def negative_test(method):
+    """Mark a negative test: the input or the device is wrong on purpose, and the
+    test passes only if the system refuses it or reports the failure. The report
+    shows the mark as a tag next to the test.
+    """
+    method.negative = True
+    return method
 
 
 def _report_data(report):
@@ -20,8 +31,21 @@ def _report_data(report):
     return json.loads(match.group(1))
 
 
-def _trace_names(measurement):
-    return [trace.get("name", "") for trace in measurement["figure"]["data"]]
+def _legend_labels(figure):
+    return [text.get_text() for text in figure.legends[0].get_texts()]
+
+
+def _figures_of(run, comparison_runs=None):
+    """The matplotlib figures the report draws, before they become PNG images."""
+    figures = []
+
+    def capture(figure):
+        figures.append(figure)
+        return "data:image/png;base64,"
+
+    with patch("src.testing.charts.to_data_uri", capture):
+        render_run_report(run, comparison_runs)
+    return figures
 
 
 def _device_result(config, ammeter_type):

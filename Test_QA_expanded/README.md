@@ -14,13 +14,16 @@ measurement accuracy.
 - Python 3.8 or newer is the intended target. The suite was run on Python
   3.14 only; 3.8 was not available to run, so it is untested. The code avoids
   syntax newer than 3.8.
-- PyYAML (required) and Plotly (graphs only; installed from `requirements.txt`)
+- Installed from `requirements.txt`:
+  - PyYAML: configuration
+  - pandas, with NumPy underneath: statistics, moving average and CSV export
+  - SciPy: coefficient of variation
+  - seaborn and matplotlib: the report graphs
 
-The automation and its tests otherwise use Python's standard library. Pytest,
-Allure, a database, and external charting services are not required. Plotly's library is
-written once as `results/html/plotly.min.js` next to the reports, so the
-interactive charts work offline and every report stays small; keep that file
-beside the report. Without Plotly the report still contains all tables.
+Each run also writes its readings to `results/csv/<run_id>.csv`. Pytest,
+Allure, a database, and external charting services are not required. The graphs
+are PNG images embedded in the report, so it is one self-contained file that
+works offline.
 
 ## Setup
 
@@ -40,7 +43,7 @@ source .venv/bin/activate
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install the project's dependency:
+Install the project's dependencies:
 
 ```sh
 python -m pip install -r requirements.txt
@@ -58,8 +61,9 @@ The runner first runs the automated unit tests, then starts all three
 emulators, waits for them to be ready, requests the configured samples, prints
 each device's status and statistics, and saves the results, the log and the
 report. It exits with a non-zero status if a unit test, startup or a device
-fails. Use `--config <file>` for another configuration and `--no-suite` to skip
-the unit tests.
+fails. Use `--config <file>` for another configuration. The
+[configuration tests](#configuration-tests) are part of the run (about 2
+minutes); `--no-suite` skips them and the unit tests.
 
 ### Scenario runs (simulated results)
 
@@ -201,7 +205,8 @@ run (a scenario run writes `latest_scenario.html` instead):
 results/
 ├── json/<run-id>.json
 ├── logs/<timestamp>_<run-id>.log
-└── html/latest.html   (plus plotly.min.js, shared by the reports)
+├── csv/<run-id>.csv
+└── html/latest.html
 ```
 
 Every run also writes a log file, `results/logs/<timestamp>_<run-id>.log`
@@ -241,21 +246,30 @@ browser; it needs JavaScript).
   can also group by requirement. The tree has a search box and status filters.
   A unit test shows its requirement, description, failure message and method.
   An ammeter's measurement run has tabs: **Overview** (status, scenario
-  expectations, statistics from passed readings, the interactive graph and the
-  sampling parameters), **Execution** (every reading as a step), **Logs** (the
+  expectations, statistics from passed readings, the graph with how
+  to read it, and the sampling parameters), **Execution** (every reading as a step), **Logs** (the
   run-log lines that name that ammeter, without per-reading DEBUG lines) and
-  **History** (the same statistics for earlier runs).
-- **Graphs**: the interactive graph of each ammeter (set
-  `analysis.visualization.enabled: false` for none) and how to read it. Passed
-  readings are green circles and failures red crosses; a dashed line is the mean
-  of passed readings, a shaded band one standard deviation around it, a blue
-  line the moving average of the last five passed readings, and earlier runs
-  thin colored lines. Hover shows cycle, time, current, outcome and reason.
-  There is no forecast line: the data are random.
+  **History** (the same statistics for earlier runs). When the configuration
+  tests ran, a **Configuration tests** tab compares all of them for that ammeter.
+- **Reliability ranking** (on the Overview): the ammeters ordered by the share
+  of passed readings in this run, equal shares by the lower CV. It is not
+  accuracy.
+- **CSV**: every test that measured has a **Download CSV** link with its own
+  readings (the file is inside the report). `results/csv/<run_id>.csv` holds all
+  readings of the run, with a `test` column.
 - **Run log**: the key lines of the run's log file (everything except the
   per-reading DEBUG lines). Log times are UTC, like the report.
 - **Findings**: the fixes to the supplied code (see "Fixes to the supplied code"
   below), so a reader of the report sees what was changed.
+
+The graph of each ammeter (set `analysis.visualization.enabled: false` for
+none) is an image that marks passed readings with green circles and failures with red crosses; a
+dashed line is the mean of passed readings, a shaded band one standard deviation
+around it, a blue line the moving average of the last five passed readings, and
+earlier runs are thin colored lines. A box plot beside it shows the spread of
+the passed readings. Time, outcome and reason of each reading are in
+**Execution**. A request that got no usable reply has no value; it is a thin
+red cross at the bottom edge. There is no forecast line: the data are random.
 
 The statistics are those listed in `analysis.statistical_metrics`, in amperes,
 with four significant digits. A CV above 100 % is flagged "high variation" for
@@ -273,7 +287,7 @@ under *General*.
 
 The report's CSS, page script and templates are in
 [`src/testing/report_assets/`](src/testing/report_assets/); they are inlined, so
-each report is one file (plus the shared `plotly.min.js` for the graphs).
+each report is one file.
 
 The report is in English. Browsers can translate it ("Translate page"): it
 declares `lang="en"` and marks code, logs and charts `translate="no"`. Setting
@@ -289,10 +303,7 @@ graph uses its own vertical scale because the ammeters produce different
 current ranges. Values are randomized emulator output and say nothing about
 physical accuracy.
 
-Text inside the graphs is drawn by Plotly and may not be translated.
-
-Plotly is optional for the report. If it is not installed, the report is
-generated with every table and a notice in place of the graphs.
+Text inside the graphs is part of the image and is not translated.
 
 The JSON archive can also be accessed from Python using `save_run`, `load_run`,
 `list_runs`, and `load_runs` in `src.testing.result_store`.
@@ -302,6 +313,7 @@ The JSON archive can also be accessed from Python using `save_run`, `load_run`,
 [`sample_results/`](sample_results/) holds two real runs (50 readings per
 ammeter at 20 Hz, each with the unit tests and a log file) and the report that
 compares them: open [`sample_results/html/latest.html`](sample_results/html/latest.html).
+The readings are also there as CSV, in `sample_results/csv/`.
 A third, scripted run (`config/sample_scenario.json`) has its own report,
 [`sample_results/html/latest_scenario.html`](sample_results/html/latest_scenario.html).
 They were produced with:
@@ -317,6 +329,27 @@ because the emulators are random.
 JSON archives, logs and the rolling latest HTML report are generated under
 `results/`. That directory is intentionally ignored by Git so repeated runs do
 not add machine-specific output to the source repository.
+
+## Configuration tests
+
+A normal run shows that the framework works with one configuration (the sanity
+run). [`config_tests/test_matrix.py`](config_tests/test_matrix.py) holds one test
+per configuration; each runs the real emulators and checks status, number of
+readings, run time, sampling rate and early stop. Invalid configurations must be
+refused.
+
+```sh
+python -m examples.run_tests                    # in the run report, about 2.5 minutes
+python -m examples.run_tests --no-suite         # skip them, and the unit tests
+python -m unittest config_tests.test_matrix     # them alone, no report
+python -m unittest config_tests.test_matrix -k duration
+```
+
+In the report, **Suites** lists each test under each ammeter, next to its sanity
+run and unit tests, with its configuration, checks and its own graph (current
+over time, and the gap between readings). To add a test, add a method that calls
+`run_config` with the settings and the expected result. The supplied emulators
+draw their own voltage at random, so no test can set it.
 
 ## Run the automated checks
 
@@ -351,7 +384,7 @@ keeps the mapping complete: a new test without an entry fails.
 | Server misbehaviour | A test-only emulator subclass that closes the connection, sends text, sends an out-of-range number or stays silent | The real client reports each as its own error and the device keeps answering afterwards |
 | Logging | Log file content per level, per-run isolation, runner log name | Failures and run status are in the log |
 | Consistency ranking | CV per ammeter, ordering on the Overview page | Ammeters are ranked lowest CV first |
-| Report | Failures with reasons, configured columns and graphs, no-Plotly fallback, test results section, scenario report | The report states what happened |
+| Report | Failures with reasons, configured columns and graphs, self-contained file, test results section, scenario report | The report states what happened |
 
 Most tests mock device communication so they are repeatable. A
 `LiveEmulatorTests` group and a `ServerFaultTests` group use real servers end
@@ -387,7 +420,7 @@ change, and the report lists the same fixes on its **Findings** page (from
 | Restarting right after a run could fail with "address already in use". | The emulator sets `SO_REUSEADDR` on its socket. |
 | The client printed the response and returned nothing, had no timeout, and accepted any text. | `request_current_from_ammeter` has a configurable timeout (default 5 seconds) and returns a finite float. Empty, non-numeric and non-finite responses raise explicit errors. |
 | `AmmeterTestFramework.run_test` was an empty stub and `config.yaml` had empty values. | Both were implemented (see the sections above). |
-| `requirements.txt` listed numpy, scipy, matplotlib, seaborn and pandas, none of which are needed. | Reduced to PyYAML and Plotly. |
+| `requirements.txt` listed numpy, scipy, matplotlib, seaborn and pandas, but nothing imported them. | They are now used for statistics, CSV export and static charts. |
 
 ## Assumptions and requirement ambiguities
 
@@ -419,9 +452,8 @@ in the code.
   measurements.
 - JSON is the POC archive: one file per run, with all three ammeters. A
   database is not justified for the current scope.
-- Plotly generates the three interactive graphs. The report is one HTML file
-  that draws itself from the run data embedded in it; the chart code is a
-  local file (`plotly.min.js`) next to it, never loaded from a network service.
+- seaborn and matplotlib draw the graphs as images embedded in the one
+  HTML file. They are not interactive: exact values are in the report tables.
 - The emulator startup and client flow were aligned with the supplied emulator
   ports and commands. The client now reports invalid or empty measurement
   responses explicitly.

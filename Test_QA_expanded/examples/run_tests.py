@@ -9,12 +9,14 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Union
 from uuid import uuid4
 
+from config_tests.support import run_matrix
 from main import start_emulator_fleet
+from src.testing.analysis_export import save_csv
 from src.testing.html_report import generate_report
 from src.testing.result_store import save_run
 from src.testing.scenario import ScenarioPlayer, load_scenario
 from src.testing.suite_runner import count_tests, run_suite
-from src.testing.test_framework import AmmeterTestFramework
+from src.testing.test_framework import AmmeterTestFramework, run_all
 from src.utils.Utils import utc_now
 from src.utils.logger import TestLogger
 
@@ -98,10 +100,9 @@ def _sample_all(framework: Any, logger: TestLogger):
         except (OSError, ValueError) as exc:
             logger.error(f"Emulator startup failed: {exc}")
             return {}, {"type": type(exc).__name__, "message": str(exc)}
-    results = {}
-    for ammeter_type in framework.config["ammeters"]:
-        results[ammeter_type] = framework.run_test(ammeter_type)
-        _print_result(ammeter_type, results[ammeter_type])
+    results = run_all(framework, framework.config["ammeters"])
+    for ammeter_type, result in results.items():
+        _print_result(ammeter_type, result)
     return results, None
 
 
@@ -120,6 +121,13 @@ def _run(
     started_at = utc_now()
     results, startup_error = _sample_all(framework, logger)
 
+    config_tests = []
+    if include_test_suite and startup_error is None:
+        ports = {s["port"] for s in framework.config["ammeters"].values()}
+        config_tests = run_matrix(ports)
+        for test in config_tests:
+            logger.info(f"Config test {test['id']}: {test['status']}")
+
     run_result = {
         "schema_version": 5,
         "run_id": run_id,
@@ -128,6 +136,7 @@ def _run(
         "configuration": framework.config,
         "ammeters": results,
         "test_suite": test_suite,
+        "config_tests": config_tests,
         "log_file": logger.log_path.name,
         "error": startup_error,
     }
@@ -149,17 +158,20 @@ def _run(
             startup_error is None
             and all(result["status"] == "passed" for result in results.values())
             and (test_suite is None or test_suite["status"] == "passed")
+            and all(test["status"] == "passed" for test in config_tests)
         )
     run_result["status"] = "passed" if passed else "failed"
 
     logger.info(f"Run {run_id} finished: {run_result['status']}")
     output_directory = framework.config["result_management"]["output_directory"]
     result_path = save_run(run_result, output_directory)
+    csv_path = save_csv(run_result, output_directory)  # first: the report links it
     report_path = generate_report(run_result, output_directory)
     print(f"Log file: {logger.log_path}")
     print(f"Run ID: {run_id}")
     print(f"JSON results: {result_path}")
     print(f"HTML report: {report_path}")
+    print(f"CSV readings: {csv_path}")
     return run_result
 
 
@@ -172,7 +184,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--no-suite",
         action="store_true",
-        help="skip running the automated unit tests before the campaign",
+        help="skip the automated tests (unit and configuration tests)",
     )
     parser.add_argument(
         "--scenario",

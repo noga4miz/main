@@ -1,5 +1,18 @@
 testing:
   sampling:
+    # Two modes:
+    # count    - take exactly measurements_count readings (integer, at least 2).
+    #            sampling_frequency_hz is optional: null = one right after the
+    #            other. total_duration_seconds must be null.
+    # duration - sample for total_duration_seconds at sampling_frequency_hz (both
+    #            required). measurements_count must be null. The number of
+    #            readings is about duration x frequency; a slow reply skips the
+    #            missed time slots, so there may be fewer.
+    # Example of duration mode (10 s at 5 Hz, about 50 readings):
+    #   mode: duration
+    #   measurements_count: null
+    #   total_duration_seconds: 10
+    #   sampling_frequency_hz: 5
     mode: count
     measurements_count: 50
     total_duration_seconds: null
@@ -40,7 +53,7 @@ analysis:
   visualization:
     # false: tables only, no graphs
     enabled: true
-    history_runs_to_compare: 1
+    history_runs_to_compare: 2
 
 result_management:
   output_directory: results

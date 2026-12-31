@@ -1,8 +1,11 @@
 import math
-import statistics
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, Iterable, List, Optional, Union
+
+import pandas as pd
+from scipy import stats
 
 from Ammeters.client import request_current_from_ammeter
 
@@ -11,21 +14,25 @@ from .scenario import ScenarioPlayer, check_expectations
 
 
 def calculate_statistics(measurements: List[float]) -> Dict[str, Any]:
+    """
+        Calculate basic statistics from a list of numeric measurements.
+    """
     if len(measurements) < 2:
         raise ValueError("At least two measurements are required for statistics")
 
-    mean = statistics.mean(measurements)
-    deviation = statistics.stdev(measurements)
+    series = pd.Series(measurements, dtype="float64")
+    mean = float(series.mean())
     return {
         "mean": mean,
-        "median": statistics.median(measurements),
-        "standard_deviation": deviation,
-        "minimum": min(measurements),
-        "maximum": max(measurements),
+        "median": float(series.median()),
+        # Sample standard deviation (n - 1), the pandas default.
+        "standard_deviation": float(series.std()),
+        "minimum": float(series.min()),
+        "maximum": float(series.max()),
         # Spread relative to the average: comparable between ammeters whose
         # currents differ by orders of magnitude. Lower means more consistent.
         "coefficient_of_variation_percent": (
-            abs(deviation / mean) * 100 if mean else None
+            float(abs(stats.variation(series, ddof=1))) * 100 if mean else None
         ),
     }
 
@@ -118,6 +125,17 @@ def finalize_result(result: Dict[str, Any]) -> Dict[str, Any]:
             }
 
     return result
+
+
+def run_all(framework: Any, ammeter_types: Iterable[str]) -> Dict[str, Dict[str, Any]]:
+    """Sample several ammeters at the same time, one thread each.
+
+    They are independent (own port, own result), so a run takes as long as the
+    slowest ammeter, not the sum of all. Results keep the order given.
+    """
+    names = list(ammeter_types)
+    with ThreadPoolExecutor(max_workers=len(names) or 1) as pool:
+        return dict(zip(names, pool.map(framework.run_test, names)))
 
 
 class AmmeterTestFramework:

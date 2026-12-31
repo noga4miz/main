@@ -1,5 +1,4 @@
 import math
-import statistics
 from datetime import datetime
 import json
 import re
@@ -9,15 +8,12 @@ from string import Template
 from typing import Any, Dict, List, Optional, Sequence, Union
 from uuid import UUID
 
-try:  # Plotly is optional: without it the report still has every table.
-    import plotly.graph_objects as go
-    from plotly.offline import get_plotlyjs
-except ImportError:  # pragma: no cover - exercised by patching `go`
-    go = None
-    get_plotlyjs = None
+import pandas as pd
 
 from ..utils.config import PROJECT_ROOT
 from ..utils.logger import logs_directory
+from .analysis_export import SANITY_TEST, csv_data_uri
+from .charts import config_test_chart, render_png
 from .findings import FINDINGS
 from .result_store import list_runs
 from .test_framework import outcome_statistics
@@ -42,16 +38,10 @@ METRIC_LABELS = {
 }
 MAX_COMPARISON_RUNS = 5
 TREND_WINDOW = 5
-COLORS = {
-    "passed": "#22c55e",
-    "failed": "#ef4444",
-}
 # Informational only: a CV above this is flagged "high variation" in the report.
 # It never changes a device's or the run's pass/fail status.
 CV_WARNING_PERCENT = 100.0
 ASSETS_DIRECTORY = Path(__file__).parent / "report_assets"
-PLOTLY_FILE = "plotly.min.js"
-EARLIER_RUN_COLORS = ("#60a5fa", "#c084fc", "#2dd4bf", "#f472b6")
 
 
 def _html_directory(output_directory: Union[str, Path]) -> Path:
@@ -211,16 +201,12 @@ def _summary(records: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
 
 def _moving_average(records: Sequence[Dict[str, Any]]) -> Dict[str, List[float]]:
     """Trailing average of passed readings; early points use shorter windows."""
-    xs: List[float] = []
-    ys: List[float] = []
-    window: List[float] = []
-    for record in _passed_numeric_records(records):
-        window.append(float(record["value"]))
-        if len(window) > TREND_WINDOW:
-            window.pop(0)
-        xs.append(float(record["cycle"]))
-        ys.append(statistics.mean(window))
-    return {"x": xs, "y": ys}
+    passed = _passed_numeric_records(records)
+    values = pd.Series([record["value"] for record in passed], dtype="float64")
+    return {
+        "x": [float(record["cycle"]) for record in passed],
+        "y": values.rolling(TREND_WINDOW, min_periods=1).mean().tolist(),
+    }
 
 
 def _format_time(value: Any) -> str:
@@ -238,153 +224,29 @@ def _run_label(run: Dict[str, Any]) -> str:
 def _measurement_figure(
     ammeter_type: str,
     runs: Sequence[Dict[str, Any]],
-) -> Optional[Dict[str, Any]]:
-    """The Plotly figure (as JSON data) of one ammeter, or None without data/Plotly."""
-    if go is None:
-        return None
-
-    figure = go.Figure()
+) -> Optional[str]:
+    """The graph of one ammeter as an embedded PNG, or None without data."""
     latest_run = runs[-1]
-    for index, run in enumerate(runs[:-1]):
-        records = _passed_numeric_records(
-            _measurement_records(run.get("ammeters", {}).get(ammeter_type, {}))
-        )
-        if not records:
-            continue
-        color = EARLIER_RUN_COLORS[index % len(EARLIER_RUN_COLORS)]
-        figure.add_trace(
-            go.Scatter(
-                x=[record["cycle"] for record in records],
-                y=[record["value"] for record in records],
-                mode="lines+markers",
-                name=f"Earlier run {_run_label(run)}",
-                line={"color": color, "width": 1},
-                marker={"color": color, "size": 4},
-                opacity=0.65,
-                hovertemplate=(
-                    "Cycle %{x}<br>%{y:.6f} A<extra>%{fullData.name}</extra>"
-                ),
-            )
-        )
-
     records = _measurement_records(latest_run.get("ammeters", {}).get(ammeter_type, {}))
-    passed = _passed_numeric_records(records)
-    if not any(record["value"] is not None for record in records):
-        return None
-
-    if passed:
-        figure.add_trace(
-            go.Scatter(
-                x=[record["cycle"] for record in passed],
-                y=[record["value"] for record in passed],
-                mode="lines",
-                line={"color": "#717780", "width": 1},
-                showlegend=False,
-                hoverinfo="skip",
-            )
+    earlier_runs = [
+        (
+            _run_label(run),
+            _passed_numeric_records(
+                _measurement_records(run.get("ammeters", {}).get(ammeter_type, {}))
+            ),
         )
+        for run in runs[:-1]
+    ]
     summary = _summary(records)
-    if summary["standard_deviation"] is not None and records:
-        last_cycle = max(record["cycle"] for record in records)
-        band_x = [1, last_cycle]
-        low = summary["mean"] - summary["standard_deviation"]
-        high = summary["mean"] + summary["standard_deviation"]
-        figure.add_trace(
-            go.Scatter(
-                x=band_x, y=[low, low], mode="lines", line={"width": 0},
-                showlegend=False, hoverinfo="skip",
-            )
-        )
-        figure.add_trace(
-            go.Scatter(
-                x=band_x, y=[high, high], mode="lines", line={"width": 0},
-                fill="tonexty", fillcolor="rgba(244,244,245,0.10)",
-                name="Mean ± 1 standard deviation (passed readings)",
-                hoverinfo="skip",
-            )
-        )
-        figure.add_trace(
-            go.Scatter(
-                x=band_x, y=[summary["mean"]] * 2, mode="lines",
-                line={"color": "#f4f4f5", "width": 1.5, "dash": "dash"},
-                name="Mean (passed readings)",
-                hovertemplate="Mean %{y:.6f} A<extra></extra>",
-            )
-        )
-    if len(passed) >= 2:
-        average = _moving_average(records)
-        figure.add_trace(
-            go.Scatter(
-                x=average["x"], y=average["y"], mode="lines",
-                line={"color": "#38bdf8", "width": 2.5},
-                name=f"Moving average of last {TREND_WINDOW} passed readings",
-                hovertemplate="Cycle %{x}<br>Average %{y:.6f} A<extra></extra>",
-            )
-        )
-
-    labels = {
-        "passed": "Passed",
-        "failed": "Failed",
-    }
-    symbols = {"passed": "circle", "failed": "x"}
-    for kind in ("passed", "failed"):
-        points = [
-            record
-            for record in records
-            if record["kind"] == kind and record["value"] is not None
-        ]
-        if not points:
-            continue
-        figure.add_trace(
-            go.Scatter(
-                x=[record["cycle"] for record in points],
-                y=[record["value"] for record in points],
-                mode="markers",
-                name=f"{labels[kind]} ({len(points)})",
-                marker={"color": COLORS[kind], "size": 8, "symbol": symbols[kind]},
-                customdata=[
-                    [
-                        "n/a"
-                        if record["seconds"] is None
-                        else f"{record['seconds']:.3f} s",
-                        escape(
-                            str(record["error"].get("message", ""))
-                            if isinstance(record["error"], dict)
-                            else ""
-                        ),
-                    ]
-                    for record in points
-                ],
-                hovertemplate=(
-                    "Cycle %{x} at %{customdata[0]}<br>%{y:.6f} A"
-                    f"<br>{labels[kind]}"
-                    "<br>%{customdata[1]}<extra></extra>"
-                ),
-            )
-        )
-
-    figure.update_layout(
-        title=f"{ammeter_type.title()}: latest run {_run_label(latest_run)}",
-        template="plotly_dark",
-        paper_bgcolor="#141619",
-        plot_bgcolor="#141619",
-        font={"color": "#f4f4f5"},
-        height=430,
-        hovermode="closest",
-        xaxis_title="Measurement cycle (1 = first attempt)",
-        yaxis_title="Current (A)",
-        xaxis={"gridcolor": "#35383d", "zerolinecolor": "#565a61"},
-        yaxis={"gridcolor": "#35383d", "zerolinecolor": "#565a61"},
-        legend={
-            "orientation": "h",
-            "yanchor": "top",
-            "y": -0.25,
-            "xanchor": "left",
-            "x": 0,
-        },
-        margin={"l": 70, "r": 24, "t": 64, "b": 125},
+    return render_png(
+        f"{ammeter_type.title()}: latest run {_run_label(latest_run)}",
+        records,
+        earlier_runs,
+        summary["mean"],
+        summary["standard_deviation"],
+        _moving_average(records),
+        f"Moving average of last {TREND_WINDOW} passed readings",
     )
-    return json.loads(figure.to_json())
 
 
 def _is_scenario(run_result: Dict[str, Any]) -> bool:
@@ -478,7 +340,7 @@ def _measurement_test(
         "id": f"measurement-{ammeter_type}",
         "kind": "measurement",
         "device": ammeter_type,
-        "name": f"{ammeter_type.title()}: measurement run",
+        "name": f"{ammeter_type.title()}: sanity run",
         "status": str(result.get("status", "unknown")).lower(),
         "duration": _checked_number(sampling["elapsed_seconds"])
         if sampling.get("elapsed_seconds") is not None
@@ -509,6 +371,7 @@ def _measurement_test(
             for record in records
         ],
         "expectation": _expectation_payload(result),
+        "csv": csv_data_uri(_run_id(runs[-1]), ammeter_type, SANITY_TEST, records),
         "figure": _measurement_figure(ammeter_type, runs) if charts else None,
         "history": history,
         "log": list(log_lines),
@@ -538,6 +401,7 @@ def _unit_tests_payload(run_result: Dict[str, Any]) -> Dict[str, Any]:
                 "duration": test.get("duration_seconds"),
                 "message": test.get("message"),
                 "devices": test.get("devices") or {},
+                "negative": bool(test.get("negative")),
             }
         )
     return {
@@ -549,11 +413,66 @@ def _unit_tests_payload(run_result: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _config_tests_payload(run_result: Dict[str, Any], charts: bool) -> List[Dict[str, Any]]:
+    """The configuration tests of the run, each with its graph."""
+    tests = []
+    for test in run_result.get("config_tests") or []:
+        payload = {key: value for key, value in test.items() if key != "readings"}
+        payload["kind"] = "config"
+        payload["figure"] = payload["timing_figure"] = payload["stats"] = None
+        payload["csv"] = None
+        if test.get("readings"):
+            records = _measurement_records({"measurements": test["readings"]})
+            summary = _summary(records)
+            payload["stats"] = _statistics_payload(summary)
+            payload["csv"] = csv_data_uri(
+                _run_id(run_result), test["device"], test["name"], records
+            )
+            if charts:
+                payload["figure"] = render_png(
+                    f"{str(test['device']).title()}: {test['name']}",
+                    records,
+                    [],
+                    summary["mean"],
+                    summary["standard_deviation"],
+                    _moving_average(records),
+                    f"Moving average of last {TREND_WINDOW} passed readings",
+                )
+                payload["timing_figure"] = config_test_chart(
+                    test["readings"], test.get("frequency_hz")
+                )
+        tests.append(payload)
+    return tests
+
+
+def _reliability_ranking(measurements: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Most reliable ammeter first: the highest share of passed readings, then
+    the lowest coefficient of variation (the most repeatable). It is not
+    accuracy: that would need a trusted reference measurement.
+    """
+    entries = [
+        {
+            "device": m["device"],
+            "passed": m["stats"]["passed"],
+            "attempts": m["stats"]["attempts"],
+            "pass_percent": 100 * m["stats"]["passed"] / m["stats"]["attempts"],
+            "cv": m["stats"]["coefficient_of_variation_percent"],
+        }
+        for m in measurements
+        if m["stats"]["attempts"]
+    ]
+    return sorted(
+        entries,
+        key=lambda e: (-e["pass_percent"], math.inf if e["cv"] is None else e["cv"]),
+    )
+
+
 def build_report_data(
     run_result: Dict[str, Any],
     selected_runs: Sequence[Dict[str, Any]],
     log_text: Optional[str],
     json_href: Optional[str],
+    csv_href: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Everything the report page shows, as plain JSON-able data."""
     scenario = run_result.get("scenario")
@@ -569,16 +488,7 @@ def build_report_data(
                 )
             )
     error = run_result.get("error")
-    # Precision (repeatability), lowest coefficient of variation first. It is not
-    # accuracy: that would need a trusted reference measurement.
-    consistency = sorted(
-        (
-            {"device": m["device"], "cv": m["stats"]["coefficient_of_variation_percent"]}
-            for m in measurements
-            if m["stats"]["coefficient_of_variation_percent"] is not None
-        ),
-        key=lambda entry: entry["cv"],
-    )
+    reliability = _reliability_ranking(measurements)
     return {
         "run": {
             "id": _run_id(run_result),
@@ -590,6 +500,7 @@ def build_report_data(
             "runs_in_graphs": len(selected_runs),
             "log_file": run_result.get("log_file") or None,
             "json_href": json_href,
+            "csv_href": csv_href,
             "error": str(error.get("message", "Unknown error")) if isinstance(error, dict) else None,
             "scenario": {
                 "name": str(scenario.get("name", "")),
@@ -603,9 +514,10 @@ def build_report_data(
         },
         "measurements": measurements,
         "unit_tests": _unit_tests_payload(run_result),
+        "config_tests": _config_tests_payload(run_result, charts),
         "log": log_lines,
         "findings": FINDINGS,
-        "consistency": consistency,
+        "reliability": reliability,
         "settings": {
             "metrics": [
                 {"key": key, "label": METRIC_LABELS[key]} for key in _report_metrics(run_result)
@@ -613,7 +525,6 @@ def build_report_data(
             "cv_warning_percent": CV_WARNING_PERCENT,
             "trend_window": TREND_WINDOW,
             "charts": charts,
-            "plotly": go is not None,
         },
     }
 
@@ -631,6 +542,7 @@ def render_run_report(
     comparison_runs: Optional[Sequence[Dict[str, Any]]] = None,
     log_text: Optional[str] = None,
     json_href: Optional[str] = None,
+    csv_href: Optional[str] = None,
 ) -> str:
     run_id = _run_id(run_result)
     comparison_by_id = {_run_id(run): run for run in comparison_runs or []}
@@ -639,7 +551,7 @@ def render_run_report(
         comparison_by_id.values(), key=lambda run: str(run.get("started_at", ""))
     )
     selected_runs = other_runs[-(MAX_COMPARISON_RUNS - 1) :] + [run_result]
-    data = build_report_data(run_result, selected_runs, log_text, json_href)
+    data = build_report_data(run_result, selected_runs, log_text, json_href, csv_href)
     scenario = _is_scenario(run_result)
     body = Template(_asset("report.html")).substitute(
         translation=_translation_widget(run_result),
@@ -650,7 +562,6 @@ def render_run_report(
         f"Ammeter run {run_id}",
         "scenario" if scenario else "",
         body,
-        with_plotly=data["settings"]["charts"] and go is not None,
     )
 
 
@@ -677,21 +588,12 @@ def _translation_widget(run_result: Dict[str, Any]) -> str:
     return TRANSLATION_WIDGET if analysis.get("translation_widget") is True else ""
 
 
-def _page(title: str, theme: str, body: str, with_plotly: bool = False) -> str:
-    # The charts library is a shared file next to the report, not copied into
-    # every report: see `generate_report`. If it is missing, a notice appears.
-    plotly_script = (
-        f'<script src="{PLOTLY_FILE}" '
-        "onerror=\"document.body.classList.add('no-plotly')\"></script>"
-        if with_plotly
-        else ""
-    )
+def _page(title: str, theme: str, body: str) -> str:
     return Template(_asset("page.html")).substitute(
         title=escape(title),
         theme=escape(theme),
         css=_asset("report.css"),
         js=_asset("report.js"),
-        plotly_script=plotly_script,
         badge=(
             '<div class="scenario-badge" translate="no">Scenario run</div>'
             if theme == "scenario"
@@ -699,16 +601,6 @@ def _page(title: str, theme: str, body: str, with_plotly: bool = False) -> str:
         ),
         body=body,
     )
-
-
-def _write_plotly(html_directory: Path) -> None:
-    """Write the offline charts library once; every report in the folder shares it."""
-    if get_plotlyjs is None:
-        return
-    library = get_plotlyjs()
-    target = html_directory / PLOTLY_FILE
-    if not target.is_file() or target.read_text(encoding="utf-8") != library:
-        target.write_text(library, encoding="utf-8")
 
 
 def generate_report(
@@ -733,15 +625,15 @@ def generate_report(
     html_directory.mkdir(parents=True, exist_ok=True)
     report_path = html_directory / ("latest_scenario.html" if scripted else "latest.html")
     json_file = html_directory.parent / "json" / f"{run_id}.json"
+    csv_file = html_directory.parent / "csv" / f"{run_id}.csv"
     report_path.write_text(
         render_run_report(
             run_result,
             comparison_runs,
             _read_log(output_directory, run_result),
             json_href=f"../json/{json_file.name}" if json_file.is_file() else None,
+            csv_href=f"../csv/{csv_file.name}" if csv_file.is_file() else None,
         ),
         encoding="utf-8",
     )
-    if _charts_enabled(run_result):
-        _write_plotly(html_directory)
     return report_path
