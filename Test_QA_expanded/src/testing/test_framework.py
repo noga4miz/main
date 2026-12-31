@@ -1,7 +1,8 @@
 import math
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, Iterable, List, Optional, Union
 
 import pandas as pd
 from scipy import stats
@@ -13,6 +14,9 @@ from .scenario import ScenarioPlayer, check_expectations
 
 
 def calculate_statistics(measurements: List[float]) -> Dict[str, Any]:
+    """
+        Calculate basic statistics from a list of numeric measurements.
+    """
     if len(measurements) < 2:
         raise ValueError("At least two measurements are required for statistics")
 
@@ -121,6 +125,17 @@ def finalize_result(result: Dict[str, Any]) -> Dict[str, Any]:
             }
 
     return result
+
+
+def run_all(framework: Any, ammeter_types: Iterable[str]) -> Dict[str, Dict[str, Any]]:
+    """Sample several ammeters at the same time, one thread each.
+
+    They are independent (own port, own result), so a run takes as long as the
+    slowest ammeter, not the sum of all. Results keep the order given.
+    """
+    names = list(ammeter_types)
+    with ThreadPoolExecutor(max_workers=len(names) or 1) as pool:
+        return dict(zip(names, pool.map(framework.run_test, names)))
 
 
 class AmmeterTestFramework:

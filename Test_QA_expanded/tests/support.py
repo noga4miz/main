@@ -14,6 +14,15 @@ from src.testing.html_report import render_run_report
 from uuid import uuid4
 
 
+def negative_test(method):
+    """Mark a negative test: the input or the device is wrong on purpose, and the
+    test passes only if the system refuses it or reports the failure. The report
+    shows the mark as a tag next to the test.
+    """
+    method.negative = True
+    return method
+
+
 def _report_data(report):
     """The run data embedded in a report page (the page draws itself from it)."""
     match = re.search(

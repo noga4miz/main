@@ -6,10 +6,11 @@ from src.testing.test_framework import AmmeterTestFramework, calculate_statistic
 from src.utils.config import validate_config
 from types import SimpleNamespace
 from unittest.mock import patch
-from support import _count_mode_config, _write_config
+from support import _count_mode_config, _write_config, negative_test
 
 
 class MeasurementTests(unittest.TestCase):
+    @negative_test
     @patch("Ammeters.client.socket")
     def test_client_parses_numeric_responses_and_rejects_errors(
         self, socket_factory
@@ -31,6 +32,7 @@ class MeasurementTests(unittest.TestCase):
         with self.assertRaisesRegex(ConnectionError, "returned no data"):
             request_current_from_ammeter(5001, b"MEASURE")
 
+    @negative_test
     def test_statistics_use_sample_standard_deviation(self):
         result = calculate_statistics([1.0, 2.0, 3.0])
         self.assertEqual(result["mean"], 2.0)
@@ -113,6 +115,7 @@ class MeasurementTests(unittest.TestCase):
                 )
                 self.assertEqual(request_current.call_count, 3)
 
+    @negative_test
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_out_of_range_measurement_fails_explicitly(self, request_current):
         request_current.return_value = 1000.0
@@ -128,6 +131,7 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(request_current.call_count, 5)
         self.assertEqual(result["error"]["type"], "DeviceUnresponsive")
 
+    @negative_test
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_failed_sample_does_not_stop_remaining_count_samples(
         self, request_current
@@ -145,6 +149,7 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(result["statistics"]["failed"]["numeric_count"], 1)
         self.assertEqual(request_current.call_count, 3)
 
+    @negative_test
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_connection_errors_are_recorded_for_all_devices(self, request_current):
         config = _count_mode_config()
@@ -169,6 +174,7 @@ class MeasurementTests(unittest.TestCase):
                 )
                 self.assertEqual(request_current.call_count, 3)
 
+    @negative_test
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_unresponsive_device_stops_the_run_early(self, request_current):
         config = _count_mode_config()
@@ -187,6 +193,7 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(result["error"]["type"], "DeviceUnresponsive")
         self.assertIn("3 consecutive", result["error"]["message"])
 
+    @negative_test
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_a_success_resets_the_failure_streak_and_limit_can_be_off(
         self, request_current
@@ -304,6 +311,7 @@ class MeasurementTests(unittest.TestCase):
             result["sampling"]["actual_sampling_frequency_hz"], 2.0
         )
 
+    @negative_test
     def test_count_mode_rejects_non_positive_frequency(self):
         config = _count_mode_config()
         config["testing"]["sampling"]["sampling_frequency_hz"] = 0

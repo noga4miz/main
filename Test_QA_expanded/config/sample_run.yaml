@@ -1,7 +1,7 @@
 # Configuration used to produce the committed sample results:
 #   python -m examples.run_tests --config config/sample_run.yaml
-# 50 readings per ammeter at 20 Hz, three simulated failures per ammeter, and
-# the latest two runs compared in the report.
+# 50 readings per ammeter at 20 Hz, and the latest two runs compared in the
+# report.
 testing:
   sampling:
     mode: count
@@ -40,7 +40,7 @@ analysis:
     - coefficient_of_variation_percent
   # true adds a language picker (Google Website Translator) to the report; it
   # needs internet and sends the page text to Google when a language is chosen.
-  translation_widget: true
+  translation_widget: false
   visualization:
     # false: tables only, no graphs
     enabled: true

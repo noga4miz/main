@@ -12,7 +12,8 @@ import pandas as pd
 
 from ..utils.config import PROJECT_ROOT
 from ..utils.logger import logs_directory
-from .charts import render_png
+from .analysis_export import SANITY_TEST, csv_data_uri
+from .charts import config_test_chart, render_png
 from .findings import FINDINGS
 from .result_store import list_runs
 from .test_framework import outcome_statistics
@@ -339,7 +340,7 @@ def _measurement_test(
         "id": f"measurement-{ammeter_type}",
         "kind": "measurement",
         "device": ammeter_type,
-        "name": f"{ammeter_type.title()}: measurement run",
+        "name": f"{ammeter_type.title()}: sanity run",
         "status": str(result.get("status", "unknown")).lower(),
         "duration": _checked_number(sampling["elapsed_seconds"])
         if sampling.get("elapsed_seconds") is not None
@@ -370,6 +371,7 @@ def _measurement_test(
             for record in records
         ],
         "expectation": _expectation_payload(result),
+        "csv": csv_data_uri(_run_id(runs[-1]), ammeter_type, SANITY_TEST, records),
         "figure": _measurement_figure(ammeter_type, runs) if charts else None,
         "history": history,
         "log": list(log_lines),
@@ -399,6 +401,7 @@ def _unit_tests_payload(run_result: Dict[str, Any]) -> Dict[str, Any]:
                 "duration": test.get("duration_seconds"),
                 "message": test.get("message"),
                 "devices": test.get("devices") or {},
+                "negative": bool(test.get("negative")),
             }
         )
     return {
@@ -410,11 +413,66 @@ def _unit_tests_payload(run_result: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _config_tests_payload(run_result: Dict[str, Any], charts: bool) -> List[Dict[str, Any]]:
+    """The configuration tests of the run, each with its graph."""
+    tests = []
+    for test in run_result.get("config_tests") or []:
+        payload = {key: value for key, value in test.items() if key != "readings"}
+        payload["kind"] = "config"
+        payload["figure"] = payload["timing_figure"] = payload["stats"] = None
+        payload["csv"] = None
+        if test.get("readings"):
+            records = _measurement_records({"measurements": test["readings"]})
+            summary = _summary(records)
+            payload["stats"] = _statistics_payload(summary)
+            payload["csv"] = csv_data_uri(
+                _run_id(run_result), test["device"], test["name"], records
+            )
+            if charts:
+                payload["figure"] = render_png(
+                    f"{str(test['device']).title()}: {test['name']}",
+                    records,
+                    [],
+                    summary["mean"],
+                    summary["standard_deviation"],
+                    _moving_average(records),
+                    f"Moving average of last {TREND_WINDOW} passed readings",
+                )
+                payload["timing_figure"] = config_test_chart(
+                    test["readings"], test.get("frequency_hz")
+                )
+        tests.append(payload)
+    return tests
+
+
+def _reliability_ranking(measurements: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Most reliable ammeter first: the highest share of passed readings, then
+    the lowest coefficient of variation (the most repeatable). It is not
+    accuracy: that would need a trusted reference measurement.
+    """
+    entries = [
+        {
+            "device": m["device"],
+            "passed": m["stats"]["passed"],
+            "attempts": m["stats"]["attempts"],
+            "pass_percent": 100 * m["stats"]["passed"] / m["stats"]["attempts"],
+            "cv": m["stats"]["coefficient_of_variation_percent"],
+        }
+        for m in measurements
+        if m["stats"]["attempts"]
+    ]
+    return sorted(
+        entries,
+        key=lambda e: (-e["pass_percent"], math.inf if e["cv"] is None else e["cv"]),
+    )
+
+
 def build_report_data(
     run_result: Dict[str, Any],
     selected_runs: Sequence[Dict[str, Any]],
     log_text: Optional[str],
     json_href: Optional[str],
+    csv_href: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Everything the report page shows, as plain JSON-able data."""
     scenario = run_result.get("scenario")
@@ -430,16 +488,7 @@ def build_report_data(
                 )
             )
     error = run_result.get("error")
-    # Precision (repeatability), lowest coefficient of variation first. It is not
-    # accuracy: that would need a trusted reference measurement.
-    consistency = sorted(
-        (
-            {"device": m["device"], "cv": m["stats"]["coefficient_of_variation_percent"]}
-            for m in measurements
-            if m["stats"]["coefficient_of_variation_percent"] is not None
-        ),
-        key=lambda entry: entry["cv"],
-    )
+    reliability = _reliability_ranking(measurements)
     return {
         "run": {
             "id": _run_id(run_result),
@@ -451,6 +500,7 @@ def build_report_data(
             "runs_in_graphs": len(selected_runs),
             "log_file": run_result.get("log_file") or None,
             "json_href": json_href,
+            "csv_href": csv_href,
             "error": str(error.get("message", "Unknown error")) if isinstance(error, dict) else None,
             "scenario": {
                 "name": str(scenario.get("name", "")),
@@ -464,9 +514,10 @@ def build_report_data(
         },
         "measurements": measurements,
         "unit_tests": _unit_tests_payload(run_result),
+        "config_tests": _config_tests_payload(run_result, charts),
         "log": log_lines,
         "findings": FINDINGS,
-        "consistency": consistency,
+        "reliability": reliability,
         "settings": {
             "metrics": [
                 {"key": key, "label": METRIC_LABELS[key]} for key in _report_metrics(run_result)
@@ -491,6 +542,7 @@ def render_run_report(
     comparison_runs: Optional[Sequence[Dict[str, Any]]] = None,
     log_text: Optional[str] = None,
     json_href: Optional[str] = None,
+    csv_href: Optional[str] = None,
 ) -> str:
     run_id = _run_id(run_result)
     comparison_by_id = {_run_id(run): run for run in comparison_runs or []}
@@ -499,7 +551,7 @@ def render_run_report(
         comparison_by_id.values(), key=lambda run: str(run.get("started_at", ""))
     )
     selected_runs = other_runs[-(MAX_COMPARISON_RUNS - 1) :] + [run_result]
-    data = build_report_data(run_result, selected_runs, log_text, json_href)
+    data = build_report_data(run_result, selected_runs, log_text, json_href, csv_href)
     scenario = _is_scenario(run_result)
     body = Template(_asset("report.html")).substitute(
         translation=_translation_widget(run_result),
@@ -573,12 +625,14 @@ def generate_report(
     html_directory.mkdir(parents=True, exist_ok=True)
     report_path = html_directory / ("latest_scenario.html" if scripted else "latest.html")
     json_file = html_directory.parent / "json" / f"{run_id}.json"
+    csv_file = html_directory.parent / "csv" / f"{run_id}.csv"
     report_path.write_text(
         render_run_report(
             run_result,
             comparison_runs,
             _read_log(output_directory, run_result),
             json_href=f"../json/{json_file.name}" if json_file.is_file() else None,
+            csv_href=f"../csv/{csv_file.name}" if csv_file.is_file() else None,
         ),
         encoding="utf-8",
     )

@@ -33,7 +33,9 @@ def build_figure(
         [r for r in records if r["value"] is not None],
         columns=["cycle", "value", "kind"],
     )
-    if numeric.empty:
+    # A request that got no usable reply has no current to plot.
+    silent = [r["cycle"] for r in records if r["value"] is None]
+    if numeric.empty and not silent:
         return None
     passed = numeric[numeric["kind"] == "passed"]
 
@@ -80,6 +82,13 @@ def build_figure(
                 marker=MARKERS[kind], zorder=3,
                 label=f"{kind.title()} ({len(points)})",
             )
+    if silent:
+        # x is the cycle, y a fixed height near the bottom edge of the axes.
+        trend.scatter(
+            silent, [0.03] * len(silent), transform=trend.get_xaxis_transform(),
+            color=COLORS["failed"], marker="x", zorder=3,
+            label=f"Failed, no value ({len(silent)})",
+        )
     trend.set(
         title=title,
         xlabel="Measurement cycle (1 = first attempt)",
@@ -105,3 +114,26 @@ def render_png(*args: Any) -> Optional[str]:
     with matplotlib.style.context("dark_background"):
         figure = build_figure(*args)
         return None if figure is None else to_data_uri(figure)
+
+
+def config_test_chart(
+    readings: Sequence[Dict[str, Any]], frequency_hz: Optional[float]
+) -> Optional[str]:
+    """The gap between readings over time, against the requested one."""
+    times = pd.Series([r["sample_time_seconds"] for r in readings], dtype="float64")
+    if len(times) < 2:
+        return None
+    with matplotlib.style.context("dark_background"):
+        figure = Figure(figsize=(11, 2.6), layout="constrained", facecolor=BACKGROUND)
+        gap = figure.subplots()
+        gap.set_facecolor(BACKGROUND)
+        gap.grid(color="#35383d")
+        gap.plot(times.iloc[1:], times.diff().iloc[1:], color="#38bdf8", marker=".")
+        if frequency_hz:
+            gap.axhline(
+                1 / frequency_hz, color="#ef4444", linestyle="--", label="requested"
+            )
+            gap.set_ylim(0, 2 / frequency_hz)
+            gap.legend()
+        gap.set(title="Gap between readings", xlabel="time (s)", ylabel="seconds")
+        return to_data_uri(figure)

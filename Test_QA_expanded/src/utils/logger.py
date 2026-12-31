@@ -1,6 +1,6 @@
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Union
 
@@ -33,7 +33,7 @@ class TestLogger:
         self._test_name = test_name
         self.log_directory = logs_directory(output_directory)
         self.log_directory.mkdir(parents=True, exist_ok=True)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         self.log_path = self.log_directory / f"{timestamp}_{test_name}.log"
         self.logger = self._setup_logger()
 

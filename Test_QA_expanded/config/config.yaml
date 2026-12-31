@@ -53,7 +53,7 @@ analysis:
   visualization:
     # false: tables only, no graphs
     enabled: true
-    history_runs_to_compare: 1
+    history_runs_to_compare: 2
 
 result_management:
   output_directory: results

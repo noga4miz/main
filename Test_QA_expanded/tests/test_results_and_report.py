@@ -1,4 +1,5 @@
 """JSON archive of runs and the HTML report."""
+import base64
 import io
 import json
 import tempfile
@@ -21,6 +22,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 from support import (
+    negative_test,
     _report_data,
     _figures_of, _legend_labels,
     _device_result,
@@ -33,6 +35,7 @@ from support import (
 
 
 class ResultAndReportTests(unittest.TestCase):
+    @negative_test
     def test_json_run_round_trip_and_duplicate_protection(self):
         config = _count_mode_config()
         run = _run_result(config)
@@ -46,6 +49,7 @@ class ResultAndReportTests(unittest.TestCase):
                 save_run(run, directory)
             self.assertTrue(path.is_file())
 
+    @negative_test
     def test_json_history_rejects_filename_run_id_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
             json_directory = Path(directory) / "json"
@@ -71,11 +75,10 @@ class ResultAndReportTests(unittest.TestCase):
             trend = figure.axes[0]
             self.assertIn("Measurement cycle", trend.get_xlabel())
             self.assertEqual(trend.get_ylabel(), "Current (A)")
-        self.assertNotIn("Baseline projection", report)
         keys = [m["key"] for m in data["settings"]["metrics"]]
         self.assertIn("coefficient_of_variation_percent", keys)
-        self.assertIn("How to read the graphs", report)
-        self.assertIn("coefficient of variation", report)
+        self.assertTrue(data["settings"]["charts"])
+        self.assertEqual(data["settings"]["trend_window"], 5)
         stats = data["measurements"][0]["stats"]
         self.assertEqual((stats["passed"], stats["failed"]), (3, 0))
 
@@ -107,6 +110,7 @@ class ResultAndReportTests(unittest.TestCase):
         keys = [m["key"] for m in with_everything["settings"]["metrics"]]
         self.assertIn("coefficient_of_variation_percent", keys)
 
+    @negative_test
     def test_configuration_rejects_unknown_statistics(self):
         config = _count_mode_config()
         config["analysis"]["statistical_metrics"] = list(
@@ -115,6 +119,7 @@ class ResultAndReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown metric"):
             validate_config(config)
 
+    @negative_test
     def test_report_tool_lists_runs_and_rebuilds_the_report(self):
         run = _run_result(_count_mode_config())
         with tempfile.TemporaryDirectory() as directory:
@@ -215,7 +220,6 @@ class ResultAndReportTests(unittest.TestCase):
             data["unit_tests"]["tests"][0]["devices"], {"greenlee": "passed", "entes": "failed"}
         )
         self.assertEqual(data["unit_tests"]["tests"][1]["devices"], {})
-        self.assertIn("function leavesFor", render_run_report(run))
 
     def test_report_is_self_contained_and_links_the_json(self):
         run = _run_result(_count_mode_config())
@@ -241,20 +245,68 @@ class ResultAndReportTests(unittest.TestCase):
             self.assertTrue(finding["problem"] and finding["fix"])
         self.assertEqual(len({f["id"] for f in findings}), len(findings))
 
-    def test_report_ranks_the_ammeters_by_consistency(self):
+    def test_report_ranks_the_ammeters_by_reliability(self):
         run = _run_result(_count_mode_config())
         spread = {"greenlee": [1.0, 1.0, 1.1], "entes": [10.0, 50.0, 90.0], "circutor": [0.05, 0.06, 0.055]}
         for name, readings in spread.items():
             run["ammeters"][name]["measurements"] = readings
             run["ammeters"][name]["statistics"] = calculate_statistics(readings)
-        ranking = _report_data(render_run_report(run))["consistency"]
-        self.assertEqual([c["device"] for c in ranking], ["greenlee", "circutor", "entes"])
-        self.assertEqual(ranking, sorted(ranking, key=lambda c: c["cv"]))
-        self.assertIn("not accuracy", render_run_report(run))
+        ranking = _report_data(render_run_report(run))["reliability"]
+        self.assertEqual({r["pass_percent"] for r in ranking}, {100.0})
+        self.assertEqual(ranking, sorted(ranking, key=lambda r: r["cv"]))
 
+        # a failed reading outweighs a low CV
+        best = ranking[0]["device"]
+        readings = run["ammeters"][best]["measurements"]
+        readings[0] = {"cycle": 1, "value": readings[0], "status": "failed"}
+        ranking = _report_data(render_run_report(run))["reliability"]
+        self.assertEqual(ranking[-1]["device"], best)
+        self.assertLess(ranking[-1]["pass_percent"], 100)
+
+    def test_graph_marks_failed_readings_that_have_no_value(self):
+        run = _run_result(_count_mode_config())
+        reading = run["ammeters"]["greenlee"]["measurements"][0]
+        reading.update(value=None, status="failed",
+                       error={"type": "TimeoutError", "message": "timed out"})
+        labels = _legend_labels(_figures_of(run)[0])
+        self.assertIn("Failed, no value (1)", labels)
+
+    @negative_test
     def test_html_report_rejects_invalid_run_id(self):
         with self.assertRaisesRegex(ValueError, "valid run ID"):
             render_run_report({"run_id": "../history"})
+
+    def test_report_lists_configuration_tests_under_each_ammeter(self):
+        run = _run_result(_count_mode_config())
+        run["config_tests"] = [
+            {
+                "id": "config-fast-greenlee",
+                "device": "greenlee",
+                "name": "count: fast",
+                "status": "passed",
+                "duration": 0.2,
+                "changes": "",
+                "frequency_hz": 5,
+                "checks": [],
+                "readings": [
+                    {"cycle": c, "sample_time_seconds": t, "value": 0.2, "status": "passed"}
+                    for c, t in ((1, 0.0), (2, 0.2))
+                ],
+            }
+        ]
+        data = _report_data(render_run_report(run))
+        test = data["config_tests"][0]
+        self.assertEqual((test["kind"], test["device"]), ("config", "greenlee"))
+        self.assertEqual((test["stats"]["mean"], test["stats"]["maximum"]), (0.2, 0.2))
+        csv_text = base64.b64decode(test["csv"].split(",", 1)[1]).decode("utf-8")
+        self.assertEqual(len(csv_text.splitlines()), 3)  # header and two readings
+        self.assertIn("count: fast", csv_text)
+        for figure in (test["figure"], test["timing_figure"]):
+            self.assertTrue(figure.startswith("data:image/png;base64,"))
+        # the sanity runs keep their graphs and the reliability ranking
+        for measurement in data["measurements"]:
+            self.assertTrue(measurement["figure"].startswith("data:image/png;base64,"))
+        self.assertEqual(len(data["reliability"]), 3)
 
     def test_moving_average_uses_only_passed_values(self):
         records = [

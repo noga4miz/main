@@ -55,9 +55,6 @@ that one needs a trusted reference measurement (see the README's assumptions).
   specification asks only for cross-platform compatibility (L121); it names no
   Python version. The code avoids Python 3.9+ syntax and the README states
   which versions were actually run.
-- The README mentions a manual live emulator campaign. Its evidence is the
-  archived JSON in the local, git-ignored `results/` directory, not the
-  repository.
 
 ### Completed phases
 
@@ -89,13 +86,12 @@ See the README's coverage table for each test group and its success condition.
 
 ## Current operating configuration
 
-The default configuration requests 50 measurement attempts per ammeter,
-injects three random faults per ammeter by switching real emulators off or
-into fault modes (seeded and recorded), uses a 2-second client timeout and
-stops sampling a device after 5 failed requests in a row. All are configurable
-in [`config/config.yaml`](config/config.yaml). Count-based sampling is the
-default; count with a frequency and duration/frequency sampling are also
-supported.
+The default configuration requests 50 measurement attempts per ammeter with
+the real emulators, uses a 2-second client timeout and stops sampling a device
+after 5 failed requests in a row. All are configurable in
+[`config/config.yaml`](config/config.yaml). Count-based sampling is the default;
+count with a frequency and duration/frequency sampling are also supported.
+Faults are injected only by scenario runs, which use no emulators.
 
 Each run is archived as JSON with a log file, and the HTML report presents
 all three devices, the automated test results and, if configured, up to five
@@ -115,9 +111,8 @@ output; they are not a physical accuracy assessment or a forecast.
   Do not claim physical accuracy without a trusted calibrated reference.
 - Use sample standard deviation; at least two numeric readings are required
   for that statistic.
-- Produce failures by controlling the real emulators, never by relabelling a
-  valid reading. Injected faults are reported separately from real failures
-  and do not fail a device.
+- A scenario run scripts its faults and expected results; it is marked as
+  simulated and stays out of the comparison with real runs.
 - Report consistency as the coefficient of variation; claim no accuracy.
 - Every configuration key must have an effect or be removed (audited in T18).
 

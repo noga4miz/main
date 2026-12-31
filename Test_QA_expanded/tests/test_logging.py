@@ -11,6 +11,7 @@ from src.utils.logger import TestLogger
 from types import SimpleNamespace
 from unittest.mock import patch
 from support import (
+    negative_test,
     _report_data,
     _device_result,
     _count_mode_config,
@@ -41,6 +42,7 @@ class LoggingTests(unittest.TestCase):
                 "only in the other run", other.log_path.read_text(encoding="utf-8")
             )
 
+    @negative_test
     @patch("src.testing.test_framework.request_current_from_ammeter")
     def test_framework_logs_failed_readings_with_their_reason(self, request_current):
         request_current.side_effect = [0.2, ConnectionError("device unavailable"), 0.4]
@@ -78,6 +80,7 @@ class LoggingTests(unittest.TestCase):
         self.assertNotIn("<b>boom</b>", report)  # never raw markup in the page
         self.assertNotIn("cycle 1: 0.5 A passed", report)
 
+    @negative_test
     def test_report_without_a_readable_log_has_no_log_section(self):
         run = _run_result(_count_mode_config())
         with tempfile.TemporaryDirectory() as directory:
