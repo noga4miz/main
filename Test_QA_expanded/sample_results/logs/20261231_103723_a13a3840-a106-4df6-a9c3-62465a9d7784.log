@@ -1,0 +1,195 @@
+2026-12-31 10:37:23,330 INFO    Run a13a3840-a106-4df6-a9c3-62465a9d7784 started; config=config/sample_run.yaml
+2026-12-31 10:37:46,744 INFO    Unit tests: 69 passed, 0 failed, 0 skipped
+2026-12-31 10:37:46,746 INFO    greenlee: sampling started (mode=count, port=5000, range=0.01..100.0 A)
+2026-12-31 10:37:46,747 INFO    entes: sampling started (mode=count, port=5001, range=5.0..200.0 A)
+2026-12-31 10:37:46,748 DEBUG   greenlee cycle 1: 0.10598435357053695 A passed
+2026-12-31 10:37:46,748 INFO    circutor: sampling started (mode=count, port=5002, range=0.001..0.1 A)
+2026-12-31 10:37:46,748 DEBUG   entes cycle 1: 25.577818232616952 A passed
+2026-12-31 10:37:46,748 DEBUG   circutor cycle 1: 0.04451076137401197 A passed
+2026-12-31 10:37:46,799 DEBUG   entes cycle 2: 10.765855805679763 A passed
+2026-12-31 10:37:46,799 DEBUG   greenlee cycle 2: 0.10576543996329822 A passed
+2026-12-31 10:37:46,800 DEBUG   circutor cycle 2: 0.02013047607586228 A passed
+2026-12-31 10:37:46,851 DEBUG   entes cycle 3: 36.739828588556 A passed
+2026-12-31 10:37:46,852 DEBUG   greenlee cycle 3: 0.12909643134076268 A passed
+2026-12-31 10:37:46,853 DEBUG   circutor cycle 3: 0.019675764135942516 A passed
+2026-12-31 10:37:46,898 DEBUG   greenlee cycle 4: 0.170551786295424 A passed
+2026-12-31 10:37:46,900 DEBUG   entes cycle 4: 81.01989914430247 A passed
+2026-12-31 10:37:46,900 DEBUG   circutor cycle 4: 0.04657407438271076 A passed
+2026-12-31 10:37:46,948 DEBUG   greenlee cycle 5: 0.1320417635163833 A passed
+2026-12-31 10:37:46,949 DEBUG   entes cycle 5: 113.34847123181183 A passed
+2026-12-31 10:37:46,949 DEBUG   circutor cycle 5: 0.03460099640769217 A passed
+2026-12-31 10:37:46,998 DEBUG   greenlee cycle 6: 0.1270510119138794 A passed
+2026-12-31 10:37:47,000 DEBUG   entes cycle 6: 93.71147752651189 A passed
+2026-12-31 10:37:47,000 DEBUG   circutor cycle 6: 0.03938590529911865 A passed
+2026-12-31 10:37:47,048 DEBUG   greenlee cycle 7: 0.0815613979458009 A passed
+2026-12-31 10:37:47,049 DEBUG   entes cycle 7: 61.065614981129855 A passed
+2026-12-31 10:37:47,050 DEBUG   circutor cycle 7: 0.046043981320314835 A passed
+2026-12-31 10:37:47,098 DEBUG   greenlee cycle 8: 0.11647533404325576 A passed
+2026-12-31 10:37:47,098 DEBUG   entes cycle 8: 34.77604643877846 A passed
+2026-12-31 10:37:47,099 DEBUG   circutor cycle 8: 0.05155186206953479 A passed
+2026-12-31 10:37:47,149 DEBUG   greenlee cycle 9: 0.34103067434384104 A passed
+2026-12-31 10:37:47,150 DEBUG   entes cycle 9: 37.019304410276234 A passed
+2026-12-31 10:37:47,151 DEBUG   circutor cycle 9: 0.02748413350433 A passed
+2026-12-31 10:37:47,200 DEBUG   greenlee cycle 10: 0.22440956746051482 A passed
+2026-12-31 10:37:47,201 DEBUG   entes cycle 10: 28.0345351984299 A passed
+2026-12-31 10:37:47,201 DEBUG   circutor cycle 10: 0.012028806006185557 A passed
+2026-12-31 10:37:47,249 DEBUG   entes cycle 11: 19.58448078301564 A passed
+2026-12-31 10:37:47,251 DEBUG   greenlee cycle 11: 0.04777142187253343 A passed
+2026-12-31 10:37:47,252 DEBUG   circutor cycle 11: 0.03271965303022195 A passed
+2026-12-31 10:37:47,298 DEBUG   greenlee cycle 12: 0.05024552263558403 A passed
+2026-12-31 10:37:47,299 DEBUG   entes cycle 12: 58.55532094387417 A passed
+2026-12-31 10:37:47,300 DEBUG   circutor cycle 12: 0.017986694913427744 A passed
+2026-12-31 10:37:47,348 DEBUG   greenlee cycle 13: 0.1528952468664253 A passed
+2026-12-31 10:37:47,349 DEBUG   entes cycle 13: 31.488553974279956 A passed
+2026-12-31 10:37:47,350 DEBUG   circutor cycle 13: 0.05718101311467101 A passed
+2026-12-31 10:37:47,397 DEBUG   greenlee cycle 14: 0.18274069642140173 A passed
+2026-12-31 10:37:47,398 DEBUG   entes cycle 14: 36.67594113810866 A passed
+2026-12-31 10:37:47,399 DEBUG   circutor cycle 14: 0.00969252230826209 A passed
+2026-12-31 10:37:47,448 DEBUG   greenlee cycle 15: 0.0750047236964092 A passed
+2026-12-31 10:37:47,450 DEBUG   entes cycle 15: 26.83020924545553 A passed
+2026-12-31 10:37:47,451 DEBUG   circutor cycle 15: 0.03349789447297162 A passed
+2026-12-31 10:37:47,499 DEBUG   greenlee cycle 16: 0.032509790306216604 A passed
+2026-12-31 10:37:47,500 DEBUG   entes cycle 16: 134.85810374752165 A passed
+2026-12-31 10:37:47,501 DEBUG   circutor cycle 16: 0.015013360067743602 A passed
+2026-12-31 10:37:47,547 DEBUG   greenlee cycle 17: 0.12569763008263865 A passed
+2026-12-31 10:37:47,549 DEBUG   entes cycle 17: 28.201850826200488 A passed
+2026-12-31 10:37:47,549 DEBUG   circutor cycle 17: 0.040320361487311406 A passed
+2026-12-31 10:37:47,597 DEBUG   greenlee cycle 18: 0.08044492128509602 A passed
+2026-12-31 10:37:47,598 DEBUG   entes cycle 18: 12.38711717870077 A passed
+2026-12-31 10:37:47,599 DEBUG   circutor cycle 18: 0.014296104951602304 A passed
+2026-12-31 10:37:47,649 DEBUG   greenlee cycle 19: 8.765830588489706 A passed
+2026-12-31 10:37:47,650 DEBUG   entes cycle 19: 51.23885033955835 A passed
+2026-12-31 10:37:47,651 DEBUG   circutor cycle 19: 0.03379479455150523 A passed
+2026-12-31 10:37:47,700 DEBUG   greenlee cycle 20: 0.15486769693157715 A passed
+2026-12-31 10:37:47,700 DEBUG   entes cycle 20: 23.517290133354113 A passed
+2026-12-31 10:37:47,701 DEBUG   circutor cycle 20: 0.02938909120782165 A passed
+2026-12-31 10:37:47,750 DEBUG   greenlee cycle 21: 0.04209910099566826 A passed
+2026-12-31 10:37:47,750 DEBUG   entes cycle 21: 101.69618502000725 A passed
+2026-12-31 10:37:47,751 DEBUG   circutor cycle 21: 0.032274962735435564 A passed
+2026-12-31 10:37:47,800 DEBUG   greenlee cycle 22: 0.14483162291535948 A passed
+2026-12-31 10:37:47,801 DEBUG   entes cycle 22: 27.28334142676318 A passed
+2026-12-31 10:37:47,801 DEBUG   circutor cycle 22: 0.0399948572803997 A passed
+2026-12-31 10:37:47,848 DEBUG   greenlee cycle 23: 0.08782202230178729 A passed
+2026-12-31 10:37:47,849 DEBUG   entes cycle 23: 89.65486958780083 A passed
+2026-12-31 10:37:47,850 DEBUG   circutor cycle 23: 0.04535053585819207 A passed
+2026-12-31 10:37:47,897 DEBUG   greenlee cycle 24: 0.16156480167001339 A passed
+2026-12-31 10:37:47,898 DEBUG   entes cycle 24: 34.125893506751446 A passed
+2026-12-31 10:37:47,899 DEBUG   circutor cycle 24: 0.007030129669617278 A passed
+2026-12-31 10:37:47,948 DEBUG   greenlee cycle 25: 0.04464705453477822 A passed
+2026-12-31 10:37:47,949 DEBUG   entes cycle 25: 28.877623288389735 A passed
+2026-12-31 10:37:47,950 DEBUG   circutor cycle 25: 0.03611860864031706 A passed
+2026-12-31 10:37:47,998 DEBUG   greenlee cycle 26: 0.05817852149244846 A passed
+2026-12-31 10:37:48,000 DEBUG   entes cycle 26: 48.79134822967407 A passed
+2026-12-31 10:37:48,001 DEBUG   circutor cycle 26: 0.01478952620396373 A passed
+2026-12-31 10:37:48,048 DEBUG   greenlee cycle 27: 1.001790967440796 A passed
+2026-12-31 10:37:48,049 DEBUG   entes cycle 27: 149.2973937476725 A passed
+2026-12-31 10:37:48,050 DEBUG   circutor cycle 27: 0.011051053750103089 A passed
+2026-12-31 10:37:48,098 DEBUG   greenlee cycle 28: 0.16834162822628873 A passed
+2026-12-31 10:37:48,099 DEBUG   entes cycle 28: 55.82726546262518 A passed
+2026-12-31 10:37:48,100 DEBUG   circutor cycle 28: 0.05533483740398939 A passed
+2026-12-31 10:37:48,150 DEBUG   greenlee cycle 29: 0.1264510125836059 A passed
+2026-12-31 10:37:48,151 DEBUG   entes cycle 29: 66.27542119798136 A passed
+2026-12-31 10:37:48,152 DEBUG   circutor cycle 29: 0.006813385538161812 A passed
+2026-12-31 10:37:48,198 DEBUG   greenlee cycle 30: 2.1498399291816566 A passed
+2026-12-31 10:37:48,199 DEBUG   entes cycle 30: 73.22959572411938 A passed
+2026-12-31 10:37:48,200 DEBUG   circutor cycle 30: 0.014085896902178869 A passed
+2026-12-31 10:37:48,248 DEBUG   greenlee cycle 31: 0.10855003616953533 A passed
+2026-12-31 10:37:48,250 DEBUG   entes cycle 31: 46.44630459270559 A passed
+2026-12-31 10:37:48,250 DEBUG   circutor cycle 31: 0.05407082175913712 A passed
+2026-12-31 10:37:48,299 DEBUG   greenlee cycle 32: 0.8160929029601222 A passed
+2026-12-31 10:37:48,301 DEBUG   entes cycle 32: 9.306155020107443 A passed
+2026-12-31 10:37:48,302 DEBUG   circutor cycle 32: 0.05571340818251135 A passed
+2026-12-31 10:37:48,351 DEBUG   greenlee cycle 33: 0.2433781381594889 A passed
+2026-12-31 10:37:48,352 DEBUG   entes cycle 33: 90.46906493984984 A passed
+2026-12-31 10:37:48,353 DEBUG   circutor cycle 33: 0.024421087834644983 A passed
+2026-12-31 10:37:48,399 DEBUG   greenlee cycle 34: 0.9125343180942855 A passed
+2026-12-31 10:37:48,401 DEBUG   entes cycle 34: 27.337280321105176 A passed
+2026-12-31 10:37:48,401 DEBUG   circutor cycle 34: 0.029502807392994455 A passed
+2026-12-31 10:37:48,448 DEBUG   greenlee cycle 35: 0.06579863470110263 A passed
+2026-12-31 10:37:48,451 DEBUG   circutor cycle 35: 0.026588209253624397 A passed
+2026-12-31 10:37:48,451 DEBUG   entes cycle 35: 63.73218433368349 A passed
+2026-12-31 10:37:48,499 DEBUG   greenlee cycle 36: 0.1157924624433929 A passed
+2026-12-31 10:37:48,500 DEBUG   entes cycle 36: 40.49179394217084 A passed
+2026-12-31 10:37:48,501 DEBUG   circutor cycle 36: 0.012648520268747198 A passed
+2026-12-31 10:37:48,549 DEBUG   greenlee cycle 37: 0.024215892464256282 A passed
+2026-12-31 10:37:48,550 DEBUG   entes cycle 37: 25.471231384306986 A passed
+2026-12-31 10:37:48,551 DEBUG   circutor cycle 37: 0.013974933288775544 A passed
+2026-12-31 10:37:48,601 DEBUG   greenlee cycle 38: 0.11779996239395699 A passed
+2026-12-31 10:37:48,602 DEBUG   entes cycle 38: 76.46498497055754 A passed
+2026-12-31 10:37:48,603 DEBUG   circutor cycle 38: 0.024155818534732698 A passed
+2026-12-31 10:37:48,651 DEBUG   greenlee cycle 39: 0.08969485497772883 A passed
+2026-12-31 10:37:48,652 DEBUG   entes cycle 39: 27.876746705292977 A passed
+2026-12-31 10:37:48,652 DEBUG   circutor cycle 39: 0.02984647807409295 A passed
+2026-12-31 10:37:48,698 DEBUG   greenlee cycle 40: 0.11481310717432149 A passed
+2026-12-31 10:37:48,699 DEBUG   entes cycle 40: 109.4411361364014 A passed
+2026-12-31 10:37:48,700 DEBUG   circutor cycle 40: 0.030597300309561436 A passed
+2026-12-31 10:37:48,747 DEBUG   greenlee cycle 41: 0.028088201289637408 A passed
+2026-12-31 10:37:48,748 DEBUG   entes cycle 41: 128.63911925114147 A passed
+2026-12-31 10:37:48,748 DEBUG   circutor cycle 41: 0.02268145831936934 A passed
+2026-12-31 10:37:48,799 DEBUG   greenlee cycle 42: 0.3606340596678114 A passed
+2026-12-31 10:37:48,801 DEBUG   circutor cycle 42: 0.015560655800711908 A passed
+2026-12-31 10:37:48,802 DEBUG   entes cycle 42: 36.96355548398078 A passed
+2026-12-31 10:37:48,848 DEBUG   greenlee cycle 43: 0.01538827763609286 A passed
+2026-12-31 10:37:48,850 DEBUG   entes cycle 43: 11.24318086825431 A passed
+2026-12-31 10:37:48,850 DEBUG   circutor cycle 43: 0.033563683261710026 A passed
+2026-12-31 10:37:48,900 DEBUG   greenlee cycle 44: 0.06476291354613693 A passed
+2026-12-31 10:37:48,901 DEBUG   entes cycle 44: 18.167913674178656 A passed
+2026-12-31 10:37:48,901 DEBUG   circutor cycle 44: 0.02234266544447692 A passed
+2026-12-31 10:37:48,948 DEBUG   greenlee cycle 45: 0.19918985378043308 A passed
+2026-12-31 10:37:48,951 DEBUG   circutor cycle 45: 0.007589353015873273 A passed
+2026-12-31 10:37:48,952 DEBUG   entes cycle 45: 49.0051791473938 A passed
+2026-12-31 10:37:48,998 DEBUG   greenlee cycle 46: 0.027757101457558594 A passed
+2026-12-31 10:37:49,000 DEBUG   entes cycle 46: 133.03477870710327 A passed
+2026-12-31 10:37:49,000 DEBUG   circutor cycle 46: 0.008678538584498808 A passed
+2026-12-31 10:37:49,049 DEBUG   greenlee cycle 47: 1.2615431488160356 A passed
+2026-12-31 10:37:49,051 DEBUG   entes cycle 47: 70.86511244384916 A passed
+2026-12-31 10:37:49,051 DEBUG   circutor cycle 47: 0.04250786526546308 A passed
+2026-12-31 10:37:49,100 DEBUG   greenlee cycle 48: 0.04597075702422777 A passed
+2026-12-31 10:37:49,100 DEBUG   entes cycle 48: 80.40832540343732 A passed
+2026-12-31 10:37:49,102 DEBUG   circutor cycle 48: 0.015349735566486932 A passed
+2026-12-31 10:37:49,149 DEBUG   greenlee cycle 49: 0.0327599127485368 A passed
+2026-12-31 10:37:49,150 DEBUG   entes cycle 49: 78.79321720536348 A passed
+2026-12-31 10:37:49,151 DEBUG   circutor cycle 49: 0.04529430598997677 A passed
+2026-12-31 10:37:49,198 DEBUG   greenlee cycle 50: 0.13451106771133423 A passed
+2026-12-31 10:37:49,201 INFO    greenlee: passed - 50 attempts, 50 passed, 0 failed in 2.451 s
+2026-12-31 10:37:49,202 DEBUG   entes cycle 50: 182.83932473544402 A passed
+2026-12-31 10:37:49,205 INFO    entes: passed - 50 attempts, 50 passed, 0 failed in 2.456 s
+2026-12-31 10:37:49,205 DEBUG   circutor cycle 50: 0.02573843808201548 A passed
+2026-12-31 10:37:49,207 INFO    circutor: passed - 50 attempts, 50 passed, 0 failed in 2.457 s
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_50_in_10_seconds-greenlee: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_50_in_10_seconds-entes: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_50_in_10_seconds-circutor: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_as_fast_as_possible-greenlee: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_as_fast_as_possible-entes: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_as_fast_as_possible-circutor: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_minimum-greenlee: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_minimum-entes: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_minimum-circutor: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_slow_50_in_one_minute-greenlee: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_slow_50_in_one_minute-entes: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_count_slow_50_in_one_minute-circutor: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_other_ports-greenlee: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_other_ports-entes: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_other_ports-circutor: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_duration_10_seconds_5_hz-greenlee: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_duration_10_seconds_5_hz-entes: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_duration_10_seconds_5_hz-circutor: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_duration_2_seconds_50_hz-greenlee: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_duration_2_seconds_50_hz-entes: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_duration_2_seconds_50_hz-circutor: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_duration_30_seconds_1_hz-greenlee: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_duration_30_seconds_1_hz-entes: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_duration_30_seconds_1_hz-circutor: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_out_of_range_stops_after_five-greenlee: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_out_of_range_stops_after_five-entes: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_out_of_range_stops_after_five-circutor: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_out_of_range_without_the_limit-greenlee: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_out_of_range_without_the_limit-entes: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_out_of_range_without_the_limit-circutor: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_refused_count_of_one-all: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_refused_count_with_a_duration-all: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_refused_duration_without_a_frequency-all: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_refused_negative_frequency-all: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_refused_unknown_mode-all: passed
+2026-12-31 10:39:40,123 INFO    Config test config-test_refused_wrong_command-all: passed
+2026-12-31 10:39:40,123 INFO    Run a13a3840-a106-4df6-a9c3-62465a9d7784 finished: passed
