@@ -14,6 +14,8 @@ from main import start_emulator_fleet
 from src.testing.test_framework import AmmeterTestFramework, run_all
 from src.utils.config import load_config
 
+# The number of readings most tests ask for.
+READINGS = 50
 # Allowed timing error, to absorb scheduler jitter.
 SECONDS_TOLERANCE = 0.5
 RATE_TOLERANCE = 0.05
@@ -116,7 +118,7 @@ class ConfigTestCase(unittest.TestCase):
         *,
         sampling: Optional[Dict[str, Any]] = None,
         status: str = "passed",
-        attempts: int = 50,
+        attempts: int = READINGS,
         stopped_early: Optional[bool] = None,
     ) -> None:
         """Run every ammeter with a changed configuration and check the result.

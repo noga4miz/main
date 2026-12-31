@@ -4,7 +4,11 @@
   python -m unittest config_tests.test_matrix     # tests only
   python -m unittest config_tests.test_matrix -k duration
 """
-from config_tests.support import ConfigTestCase
+from config_tests.support import READINGS, ConfigTestCase
+from src.utils.config import load_config
+
+# Failed requests in a row after which config.yaml stops a device.
+FAILURE_LIMIT = load_config()["testing"]["max_consecutive_failures"]
 
 # Nothing the emulators return fits in this range.
 IMPOSSIBLE_RANGE = {
@@ -26,15 +30,15 @@ def duration(seconds, frequency_hz):
 class CountModeTests(ConfigTestCase):
     def test_count_slow_50_in_one_minute(self):
         """count: 50 readings in about a minute"""
-        self.run_config(sampling=count(50, 0.8333), attempts=50)
+        self.run_config(sampling=count(READINGS, READINGS / 60))
 
     def test_count_50_in_10_seconds(self):
         """count: 50 readings in about 10 seconds"""
-        self.run_config(sampling=count(50, 5), attempts=50)
+        self.run_config(sampling=count(READINGS, 5))
 
     def test_count_as_fast_as_possible(self):
         """count: 50 readings with no pacing"""
-        self.run_config(sampling=count(50), attempts=50)
+        self.run_config(sampling=count(READINGS))
 
     def test_count_minimum(self):
         """count: the smallest allowed number of readings"""
@@ -62,7 +66,7 @@ class DeviceSettingTests(ConfigTestCase):
             "ammeters.greenlee.port": 5100,
             "ammeters.entes.port": 5101,
             "ammeters.circutor.port": 5102,
-        })
+        }, sampling=count(READINGS))
 
 
 class NegativeTests(ConfigTestCase):
@@ -74,13 +78,14 @@ class NegativeTests(ConfigTestCase):
 
     def test_out_of_range_stops_after_five(self):
         """range nothing fits in: stopped after 5 failures"""
-        self.run_config(IMPOSSIBLE_RANGE, status="failed", attempts=5, stopped_early=True)
+        self.run_config(IMPOSSIBLE_RANGE, sampling=count(READINGS), status="failed",
+                        attempts=FAILURE_LIMIT, stopped_early=True)
 
     def test_out_of_range_without_the_limit(self):
         """the same range with the failure limit turned off"""
         self.run_config(
             {**IMPOSSIBLE_RANGE, "testing.max_consecutive_failures": None},
-            status="failed", attempts=50, stopped_early=False,
+            sampling=count(READINGS), status="failed", stopped_early=False,
         )
 
     def test_refused_count_with_a_duration(self):
