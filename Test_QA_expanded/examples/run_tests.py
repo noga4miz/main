@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional, Union
 from uuid import uuid4
 
 from main import start_emulator_fleet
+from src.testing.analysis_export import save_csv
 from src.testing.html_report import generate_report
 from src.testing.result_store import save_run
 from src.testing.scenario import ScenarioPlayer, load_scenario
@@ -156,10 +157,12 @@ def _run(
     output_directory = framework.config["result_management"]["output_directory"]
     result_path = save_run(run_result, output_directory)
     report_path = generate_report(run_result, output_directory)
+    csv_path = save_csv(run_result, output_directory)
     print(f"Log file: {logger.log_path}")
     print(f"Run ID: {run_id}")
     print(f"JSON results: {result_path}")
     print(f"HTML report: {report_path}")
+    print(f"CSV readings: {csv_path}")
     return run_result
 
 

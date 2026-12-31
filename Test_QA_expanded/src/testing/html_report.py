@@ -1,5 +1,4 @@
 import math
-import statistics
 from datetime import datetime
 import json
 import re
@@ -9,15 +8,11 @@ from string import Template
 from typing import Any, Dict, List, Optional, Sequence, Union
 from uuid import UUID
 
-try:  # Plotly is optional: without it the report still has every table.
-    import plotly.graph_objects as go
-    from plotly.offline import get_plotlyjs
-except ImportError:  # pragma: no cover - exercised by patching `go`
-    go = None
-    get_plotlyjs = None
+import pandas as pd
 
 from ..utils.config import PROJECT_ROOT
 from ..utils.logger import logs_directory
+from .charts import render_png
 from .findings import FINDINGS
 from .result_store import list_runs
 from .test_framework import outcome_statistics
@@ -42,16 +37,10 @@ METRIC_LABELS = {
 }
 MAX_COMPARISON_RUNS = 5
 TREND_WINDOW = 5
-COLORS = {
-    "passed": "#22c55e",
-    "failed": "#ef4444",
-}
 # Informational only: a CV above this is flagged "high variation" in the report.
 # It never changes a device's or the run's pass/fail status.
 CV_WARNING_PERCENT = 100.0
 ASSETS_DIRECTORY = Path(__file__).parent / "report_assets"
-PLOTLY_FILE = "plotly.min.js"
-EARLIER_RUN_COLORS = ("#60a5fa", "#c084fc", "#2dd4bf", "#f472b6")
 
 
 def _html_directory(output_directory: Union[str, Path]) -> Path:
@@ -211,16 +200,12 @@ def _summary(records: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
 
 def _moving_average(records: Sequence[Dict[str, Any]]) -> Dict[str, List[float]]:
     """Trailing average of passed readings; early points use shorter windows."""
-    xs: List[float] = []
-    ys: List[float] = []
-    window: List[float] = []
-    for record in _passed_numeric_records(records):
-        window.append(float(record["value"]))
-        if len(window) > TREND_WINDOW:
-            window.pop(0)
-        xs.append(float(record["cycle"]))
-        ys.append(statistics.mean(window))
-    return {"x": xs, "y": ys}
+    passed = _passed_numeric_records(records)
+    values = pd.Series([record["value"] for record in passed], dtype="float64")
+    return {
+        "x": [float(record["cycle"]) for record in passed],
+        "y": values.rolling(TREND_WINDOW, min_periods=1).mean().tolist(),
+    }
 
 
 def _format_time(value: Any) -> str:
@@ -238,153 +223,29 @@ def _run_label(run: Dict[str, Any]) -> str:
 def _measurement_figure(
     ammeter_type: str,
     runs: Sequence[Dict[str, Any]],
-) -> Optional[Dict[str, Any]]:
-    """The Plotly figure (as JSON data) of one ammeter, or None without data/Plotly."""
-    if go is None:
-        return None
-
-    figure = go.Figure()
+) -> Optional[str]:
+    """The graph of one ammeter as an embedded PNG, or None without data."""
     latest_run = runs[-1]
-    for index, run in enumerate(runs[:-1]):
-        records = _passed_numeric_records(
-            _measurement_records(run.get("ammeters", {}).get(ammeter_type, {}))
-        )
-        if not records:
-            continue
-        color = EARLIER_RUN_COLORS[index % len(EARLIER_RUN_COLORS)]
-        figure.add_trace(
-            go.Scatter(
-                x=[record["cycle"] for record in records],
-                y=[record["value"] for record in records],
-                mode="lines+markers",
-                name=f"Earlier run {_run_label(run)}",
-                line={"color": color, "width": 1},
-                marker={"color": color, "size": 4},
-                opacity=0.65,
-                hovertemplate=(
-                    "Cycle %{x}<br>%{y:.6f} A<extra>%{fullData.name}</extra>"
-                ),
-            )
-        )
-
     records = _measurement_records(latest_run.get("ammeters", {}).get(ammeter_type, {}))
-    passed = _passed_numeric_records(records)
-    if not any(record["value"] is not None for record in records):
-        return None
-
-    if passed:
-        figure.add_trace(
-            go.Scatter(
-                x=[record["cycle"] for record in passed],
-                y=[record["value"] for record in passed],
-                mode="lines",
-                line={"color": "#717780", "width": 1},
-                showlegend=False,
-                hoverinfo="skip",
-            )
+    earlier_runs = [
+        (
+            _run_label(run),
+            _passed_numeric_records(
+                _measurement_records(run.get("ammeters", {}).get(ammeter_type, {}))
+            ),
         )
+        for run in runs[:-1]
+    ]
     summary = _summary(records)
-    if summary["standard_deviation"] is not None and records:
-        last_cycle = max(record["cycle"] for record in records)
-        band_x = [1, last_cycle]
-        low = summary["mean"] - summary["standard_deviation"]
-        high = summary["mean"] + summary["standard_deviation"]
-        figure.add_trace(
-            go.Scatter(
-                x=band_x, y=[low, low], mode="lines", line={"width": 0},
-                showlegend=False, hoverinfo="skip",
-            )
-        )
-        figure.add_trace(
-            go.Scatter(
-                x=band_x, y=[high, high], mode="lines", line={"width": 0},
-                fill="tonexty", fillcolor="rgba(244,244,245,0.10)",
-                name="Mean ± 1 standard deviation (passed readings)",
-                hoverinfo="skip",
-            )
-        )
-        figure.add_trace(
-            go.Scatter(
-                x=band_x, y=[summary["mean"]] * 2, mode="lines",
-                line={"color": "#f4f4f5", "width": 1.5, "dash": "dash"},
-                name="Mean (passed readings)",
-                hovertemplate="Mean %{y:.6f} A<extra></extra>",
-            )
-        )
-    if len(passed) >= 2:
-        average = _moving_average(records)
-        figure.add_trace(
-            go.Scatter(
-                x=average["x"], y=average["y"], mode="lines",
-                line={"color": "#38bdf8", "width": 2.5},
-                name=f"Moving average of last {TREND_WINDOW} passed readings",
-                hovertemplate="Cycle %{x}<br>Average %{y:.6f} A<extra></extra>",
-            )
-        )
-
-    labels = {
-        "passed": "Passed",
-        "failed": "Failed",
-    }
-    symbols = {"passed": "circle", "failed": "x"}
-    for kind in ("passed", "failed"):
-        points = [
-            record
-            for record in records
-            if record["kind"] == kind and record["value"] is not None
-        ]
-        if not points:
-            continue
-        figure.add_trace(
-            go.Scatter(
-                x=[record["cycle"] for record in points],
-                y=[record["value"] for record in points],
-                mode="markers",
-                name=f"{labels[kind]} ({len(points)})",
-                marker={"color": COLORS[kind], "size": 8, "symbol": symbols[kind]},
-                customdata=[
-                    [
-                        "n/a"
-                        if record["seconds"] is None
-                        else f"{record['seconds']:.3f} s",
-                        escape(
-                            str(record["error"].get("message", ""))
-                            if isinstance(record["error"], dict)
-                            else ""
-                        ),
-                    ]
-                    for record in points
-                ],
-                hovertemplate=(
-                    "Cycle %{x} at %{customdata[0]}<br>%{y:.6f} A"
-                    f"<br>{labels[kind]}"
-                    "<br>%{customdata[1]}<extra></extra>"
-                ),
-            )
-        )
-
-    figure.update_layout(
-        title=f"{ammeter_type.title()}: latest run {_run_label(latest_run)}",
-        template="plotly_dark",
-        paper_bgcolor="#141619",
-        plot_bgcolor="#141619",
-        font={"color": "#f4f4f5"},
-        height=430,
-        hovermode="closest",
-        xaxis_title="Measurement cycle (1 = first attempt)",
-        yaxis_title="Current (A)",
-        xaxis={"gridcolor": "#35383d", "zerolinecolor": "#565a61"},
-        yaxis={"gridcolor": "#35383d", "zerolinecolor": "#565a61"},
-        legend={
-            "orientation": "h",
-            "yanchor": "top",
-            "y": -0.25,
-            "xanchor": "left",
-            "x": 0,
-        },
-        margin={"l": 70, "r": 24, "t": 64, "b": 125},
+    return render_png(
+        f"{ammeter_type.title()}: latest run {_run_label(latest_run)}",
+        records,
+        earlier_runs,
+        summary["mean"],
+        summary["standard_deviation"],
+        _moving_average(records),
+        f"Moving average of last {TREND_WINDOW} passed readings",
     )
-    return json.loads(figure.to_json())
 
 
 def _is_scenario(run_result: Dict[str, Any]) -> bool:
@@ -613,7 +474,6 @@ def build_report_data(
             "cv_warning_percent": CV_WARNING_PERCENT,
             "trend_window": TREND_WINDOW,
             "charts": charts,
-            "plotly": go is not None,
         },
     }
 
@@ -650,7 +510,6 @@ def render_run_report(
         f"Ammeter run {run_id}",
         "scenario" if scenario else "",
         body,
-        with_plotly=data["settings"]["charts"] and go is not None,
     )
 
 
@@ -677,21 +536,12 @@ def _translation_widget(run_result: Dict[str, Any]) -> str:
     return TRANSLATION_WIDGET if analysis.get("translation_widget") is True else ""
 
 
-def _page(title: str, theme: str, body: str, with_plotly: bool = False) -> str:
-    # The charts library is a shared file next to the report, not copied into
-    # every report: see `generate_report`. If it is missing, a notice appears.
-    plotly_script = (
-        f'<script src="{PLOTLY_FILE}" '
-        "onerror=\"document.body.classList.add('no-plotly')\"></script>"
-        if with_plotly
-        else ""
-    )
+def _page(title: str, theme: str, body: str) -> str:
     return Template(_asset("page.html")).substitute(
         title=escape(title),
         theme=escape(theme),
         css=_asset("report.css"),
         js=_asset("report.js"),
-        plotly_script=plotly_script,
         badge=(
             '<div class="scenario-badge" translate="no">Scenario run</div>'
             if theme == "scenario"
@@ -699,16 +549,6 @@ def _page(title: str, theme: str, body: str, with_plotly: bool = False) -> str:
         ),
         body=body,
     )
-
-
-def _write_plotly(html_directory: Path) -> None:
-    """Write the offline charts library once; every report in the folder shares it."""
-    if get_plotlyjs is None:
-        return
-    library = get_plotlyjs()
-    target = html_directory / PLOTLY_FILE
-    if not target.is_file() or target.read_text(encoding="utf-8") != library:
-        target.write_text(library, encoding="utf-8")
 
 
 def generate_report(
@@ -742,6 +582,4 @@ def generate_report(
         ),
         encoding="utf-8",
     )
-    if _charts_enabled(run_result):
-        _write_plotly(html_directory)
     return report_path

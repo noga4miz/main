@@ -112,17 +112,13 @@
       '</text><text x="21" y="26" text-anchor="middle" fill="#9a9aa3" font-size="3">' + esc(labelText) +
       '</text></svg><ul class="legend">' + legend + "</ul></div>";
   }
-  function drawFigure(container, measurement) {
-    if (!container) return;
-    if (typeof Plotly === "undefined") { container.innerHTML = '<p class="empty">The graph needs plotly.min.js next to this report.</p>'; return; }
-    var fig = measurement.figure;
-    Plotly.newPlot(container, fig.data, fig.layout, { responsive: true, displaylogo: false });
+  function figureImage(m) {
+    return '<div class="chart-figure" translate="no"><img src="' + m.figure + '" alt="Graph of the ' + esc(m.device) + ' readings"></div>';
   }
   function figureBlock(m) {
     if (!SET.charts) return '<p class="empty">Graphs are turned off in the configuration.</p>';
-    if (!SET.plotly) return '<p class="empty">Charts are unavailable because Plotly is not installed (pip install plotly). All numbers are in the tables.</p>';
     if (!m.figure) return '<p class="empty">No numeric readings were collected for this ammeter.</p>';
-    return '<div class="chart-figure" translate="no"><div id="fig-' + esc(m.device) + '"></div></div>';
+    return figureImage(m);
   }
 
   /* ---------- overview ---------- */
@@ -341,7 +337,6 @@
     function show(name) {
       $("#tab").innerHTML = tabs[name]();
       document.querySelectorAll("#detail .tabs a").forEach(function (a) { a.classList.toggle("on", a.dataset.tab === name); });
-      if (name === "ov" && m.figure && SET.plotly) drawFigure($("#fig-" + m.device), m);
     }
     document.querySelectorAll("#detail .tabs a").forEach(function (a) { a.onclick = function () { show(a.dataset.tab); }; });
     show("ov");
@@ -361,15 +356,8 @@
         SET.cv_warning_percent + " % is flagged &quot;high variation&quot; for attention only; it does not fail a device.</p>" : "";
     $("#page-graphs").innerHTML = "<h1>Graphs</h1>" + (SET.charts ? "" : '<p class="empty">Graphs are turned off in the configuration.</p>') +
       withFigures.map(function (m) {
-        return '<div class="card" style="margin-top:14px"><h2>' + cap(m.device) + " " + pill(m.status) + '</h2><div class="chart-figure" translate="no"><div id="graph-' + esc(m.device) + '"></div></div></div>';
+        return '<div class="card" style="margin-top:14px"><h2>' + cap(m.device) + " " + pill(m.status) + "</h2>" + figureImage(m) + "</div>";
       }).join("") + '<div class="card" style="margin-top:14px">' + (help + cvHelp || '<p class="muted">Nothing to explain.</p>') + "</div>";
-    graphsDrawn = false;
-  }
-  var graphsDrawn = false;
-  function drawGraphs() {
-    if (graphsDrawn || !SET.plotly) return;
-    graphsDrawn = true;
-    MEAS.forEach(function (m) { if (m.figure) drawFigure($("#graph-" + m.device), m); });
   }
   function renderLog() {
     $("#page-log").innerHTML = "<h1>Run log</h1>" + (RUN.log_file ? '<div class="muted" translate="no">logs/' + esc(RUN.log_file) + "</div>" : "") +
@@ -395,7 +383,6 @@
     document.querySelectorAll("#nav a").forEach(function (a) { a.classList.toggle("on", a.dataset.page === page); });
     document.querySelectorAll(".page").forEach(function (p) { p.classList.toggle("on", p.id === "page-" + page); });
     if (page === "suites") { renderTree(); renderDetail(); }
-    if (page === "graphs") drawGraphs();
   }
   document.querySelectorAll("#nav a").forEach(function (a) { a.onclick = function () { navigate(a.dataset.page); }; });
   $("#search").oninput = function (e) { state.query = e.target.value; renderTree(); };

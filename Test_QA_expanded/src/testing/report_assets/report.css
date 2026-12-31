@@ -1,5 +1,5 @@
 /* Styles of the HTML run report (Allure-style layout). Inlined into each report,
-   so a report is one self-contained file (only the graphs load plotly.min.js). */
+   so a report is one self-contained file (graphs are embedded PNG images). */
 *, *::before, *::after { box-sizing: border-box; }
 :root {
   color-scheme: dark;
@@ -97,9 +97,8 @@ td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .loglines .warn { color: var(--warn); } .loglines .err { color: var(--fail); }
 .attach { margin: 8px 0; padding: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
 .chart-figure { margin: 8px 0; }
+.chart-figure img { display: block; max-width: 100%; height: auto; }
 .legend-pass { color: var(--pass); font-weight: 700; } .legend-fail { color: var(--fail); font-weight: 700; }
-.no-plotly-note { display: none; margin: 12px 22px 0; }
-body.no-plotly .no-plotly-note { display: block; }
 .error { color: #fecaca; background: #450a0a; padding: 12px 14px; border-radius: 10px; }
 
 /* scenario runs */

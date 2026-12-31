@@ -74,10 +74,11 @@ FINDINGS: List[Dict[str, str]] = [
     {
         "id": "F7",
         "severity": "low",
-        "title": "requirements.txt listed libraries nothing uses",
+        "title": "requirements.txt listed libraries the code did not use",
         "where": "requirements.txt",
         "problem": "numpy, scipy, matplotlib, seaborn and pandas were listed but not "
-        "needed.",
-        "fix": "Only PyYAML (required) and Plotly (graphs only) remain.",
+        "imported anywhere.",
+        "fix": "The framework now uses them: pandas and SciPy (on NumPy) for the "
+        "statistics and CSV export, seaborn and matplotlib for the report graphs.",
     },
 ]

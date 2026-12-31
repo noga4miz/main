@@ -22,7 +22,7 @@ from unittest.mock import patch
 from uuid import uuid4
 from support import (
     _report_data,
-    _trace_names,
+    _figures_of, _legend_labels,
     _device_result,
     _count_mode_config,
     _run_result,
@@ -63,12 +63,14 @@ class ResultAndReportTests(unittest.TestCase):
         data = _report_data(report)
         self.assertEqual(len(data["measurements"]), 3)
         for measurement in data["measurements"]:
-            names = _trace_names(measurement)
-            self.assertTrue(any("Moving average of last 5 passed readings" in n for n in names))
-            self.assertTrue(any("1 standard deviation (passed readings)" in n for n in names))
-            layout = measurement["figure"]["layout"]
-            self.assertIn("Measurement cycle", layout["xaxis"]["title"]["text"])
-            self.assertEqual(layout["yaxis"]["title"]["text"], "Current (A)")
+            self.assertTrue(measurement["figure"].startswith("data:image/png;base64,"))
+        for figure in _figures_of(run):
+            labels = " ".join(_legend_labels(figure))
+            self.assertIn("Moving average of last 5 passed readings", labels)
+            self.assertIn("1 standard deviation (passed readings)", labels)
+            trend = figure.axes[0]
+            self.assertIn("Measurement cycle", trend.get_xlabel())
+            self.assertEqual(trend.get_ylabel(), "Current (A)")
         self.assertNotIn("Baseline projection", report)
         keys = [m["key"] for m in data["settings"]["metrics"]]
         self.assertIn("coefficient_of_variation_percent", keys)
@@ -94,7 +96,7 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertIn("median", keys)
         self.assertFalse(data["settings"]["charts"])
         self.assertTrue(all(m["figure"] is None for m in data["measurements"]))
-        self.assertNotIn('<script src="plotly.min.js"', render_run_report(run))
+        self.assertNotIn("data:image/png", render_run_report(run))
 
         analysis["visualization"]["enabled"] = True
         analysis["statistical_metrics"] = list(analysis["statistical_metrics"]) + [
@@ -147,20 +149,6 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertEqual(report.count("translate.google.com/translate_a/element.js"), 1)
         self.assertIn('id="google_translate_element"', report)
 
-    def test_html_report_works_without_plotly(self):
-        report_module = __import__(
-            "src.testing.html_report", fromlist=["go"]
-        )
-        run = _run_result(_count_mode_config())
-        with patch.object(report_module, "go", None):
-            report = render_run_report(run)
-        data = _report_data(report)
-        self.assertFalse(data["settings"]["plotly"])
-        self.assertTrue(all(m["figure"] is None for m in data["measurements"]))
-        self.assertNotIn('<script src="plotly.min.js"', report)
-        self.assertIn("Plotly is not installed", report)
-        self.assertEqual(data["measurements"][0]["stats"]["mean"], 0.3)
-
     def test_run_comparison_table_lists_each_run(self):
         config = _count_mode_config()
         first = _run_result(config)
@@ -176,7 +164,8 @@ class ResultAndReportTests(unittest.TestCase):
             greenlee["history"][1]["label"], "2026-01-01 00:00:00 | " + first["run_id"][:8]
         )
         self.assertTrue(greenlee["history"][0]["latest"])
-        self.assertTrue(any("Earlier run 2026-01-01 00:00:00" in n for n in _trace_names(greenlee)))
+        labels = _legend_labels(_figures_of(second, [first, second])[0])
+        self.assertTrue(any("Earlier run 2026-01-01 00:00:00" in n for n in labels))
         single = _report_data(render_run_report(second))
         self.assertEqual(len(single["measurements"][0]["history"]), 1)
 
@@ -228,16 +217,14 @@ class ResultAndReportTests(unittest.TestCase):
         self.assertEqual(data["unit_tests"]["tests"][1]["devices"], {})
         self.assertIn("function leavesFor", render_run_report(run))
 
-    def test_report_shares_one_charts_library_and_links_the_json(self):
+    def test_report_is_self_contained_and_links_the_json(self):
         run = _run_result(_count_mode_config())
         with tempfile.TemporaryDirectory() as directory:
             save_run(run, directory)
             report_path = generate_report(run, directory)
             report = report_path.read_text(encoding="utf-8")
-            library = report_path.parent / "plotly.min.js"
-            self.assertTrue(library.is_file())
-        self.assertLess(len(report), 500_000)
-        self.assertIn('<script src="plotly.min.js"', report)
+            self.assertEqual(list(report_path.parent.iterdir()), [report_path])
+        self.assertNotIn("<script src=", report)
         self.assertEqual(
             _report_data(report)["run"]["json_href"], f'../json/{run["run_id"]}.json'
         )
@@ -305,16 +292,16 @@ class ResultAndReportTests(unittest.TestCase):
             result["measurements"] = readings
             result["statistics"] = calculate_statistics(readings)
 
-        data = _report_data(render_run_report(second_run, [first_run, second_run]))
-        self.assertEqual(len(data["measurements"]), 3)
-        for measurement in data["measurements"]:
-            titles = measurement["figure"]["layout"]["title"]["text"]
-            self.assertIn("2026-01-02 00:00:00", titles)
-            self.assertIn(second_run["run_id"][:8], titles)
+        figures = _figures_of(second_run, [first_run, second_run])
+        self.assertEqual(len(figures), 3)
+        for figure in figures:
+            title = figure.axes[0].get_title()
+            self.assertIn("2026-01-02 00:00:00", title)
+            self.assertIn(second_run["run_id"][:8], title)
             self.assertTrue(
                 any(
                     "2026-01-01 00:00:00" in n and first_run["run_id"][:8] in n
-                    for n in _trace_names(measurement)
+                    for n in _legend_labels(figure)
                 )
             )
 

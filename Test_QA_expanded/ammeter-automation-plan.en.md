@@ -35,7 +35,7 @@ manual check.
 | R7 | Metadata storage (L89) | Done | Timestamps, status, configuration snapshot. |
 | R8 | Easy retrieval and comparison of history (L90) | Done | Python API for retrieval; the report adds a numeric run-comparison table and overlay. A command-line history tool stays optional. |
 | R9 | Fix errors in supplied code and explain the fix (L119) | Done | README section "Fixes to the supplied code". |
-| R10 | Minimize external libraries (L120) | Done | PyYAML is required; Plotly is optional (graphs only) and the report works without it. |
+| R10 | Minimize external libraries (L120) | Done | Only the libraries listed with the supplied code are used: PyYAML, pandas, NumPy, SciPy, matplotlib and seaborn. |
 | R11 | Cross-platform compatibility (L121) | Done | 3.9-only annotations replaced; README states that only Python 3.14 was run. |
 | R12 | Clear, readable code (L122) | Done | `run_test` split into small methods per sampling mode. |
 | R13 | Sample test results as a deliverable (L115) | Done | Two real runs and their report are committed under `sample_results/`; `results/` stays git-ignored for everyday runs. |
@@ -71,7 +71,7 @@ that one needs a trusted reference measurement (see the README's assumptions).
 - Added measurement statistics, explicit per-reading outcomes, and error
   handling.
 - Archived each run as one JSON file containing all three ammeters.
-- Generated a self-contained Plotly HTML report from the archived run.
+- Generated a self-contained HTML report from the archived run.
 
 #### Phase 2: Requirement-based automated scenarios
 - Tests cover measurement requests and responses for all three devices,
@@ -108,7 +108,7 @@ output; they are not a physical accuracy assessment or a forecast.
   for this POC.
 - Keep JSON files as the run archive; a database is out of scope unless future
   volume, concurrency, querying, or retention needs justify one.
-- Use Plotly for interactive charts embedded in the HTML report.
+- Draw the report graphs with seaborn and matplotlib, embedded as images in the HTML.
 - Treat readings as numeric amperes, which may be fractional. The configured
   sample count, not the current value, is an integer.
 - Validate readings against numeric validity and configured emulator bounds.

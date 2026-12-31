@@ -1,8 +1,10 @@
 import math
-import statistics
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
+
+import pandas as pd
+from scipy import stats
 
 from Ammeters.client import request_current_from_ammeter
 
@@ -14,18 +16,19 @@ def calculate_statistics(measurements: List[float]) -> Dict[str, Any]:
     if len(measurements) < 2:
         raise ValueError("At least two measurements are required for statistics")
 
-    mean = statistics.mean(measurements)
-    deviation = statistics.stdev(measurements)
+    series = pd.Series(measurements, dtype="float64")
+    mean = float(series.mean())
     return {
         "mean": mean,
-        "median": statistics.median(measurements),
-        "standard_deviation": deviation,
-        "minimum": min(measurements),
-        "maximum": max(measurements),
+        "median": float(series.median()),
+        # Sample standard deviation (n - 1), the pandas default.
+        "standard_deviation": float(series.std()),
+        "minimum": float(series.min()),
+        "maximum": float(series.max()),
         # Spread relative to the average: comparable between ammeters whose
         # currents differ by orders of magnitude. Lower means more consistent.
         "coefficient_of_variation_percent": (
-            abs(deviation / mean) * 100 if mean else None
+            float(abs(stats.variation(series, ddof=1))) * 100 if mean else None
         ),
     }
 
